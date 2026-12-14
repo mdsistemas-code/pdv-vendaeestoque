@@ -100,13 +100,72 @@ function itemUnits(it){ return it.qty * (it.formQty > 1 ? it.formQty : 1); }
 // Como um produto foi vendido: "3× Grade (23 un.) · 15 un." (forms vem de aggregateProducts)
 function formSoldText(f){ return f.name ? fmtQty(f.qty) + '× ' + f.name + ' (' + f.size + ' un.)' : fmtQty(f.qty) + ' un.'; }
 function formsSoldText(forms){ return (forms || []).map(formSoldText).join(' · '); }
-// Estoque nas embalagens do produto, usando a maior forma de venda: "2× Grade + 12 un." ('' se não der 1 embalagem)
+
+/* ---------- Busca de produtos ----------
+   Acha o produto pelo nome, pela categoria ou pelo nome de uma forma de venda ("grade", "meia", "fardo").
+   Não diferencia maiúsculas nem acentos. Com mais de uma palavra, todas precisam aparecer ("brahma grade"). */
+function searchNorm(s){ return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+// null = o produto não bate com a busca. Senão { forms: [...] }: ids das formas de venda que a busca achou
+// ('' = unidade), da mais parecida para a menos. Busca vazia: { forms: [] }.
+function productSearch(p, q){
+  const words = searchNorm(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return { forms: [] };
+  const base = searchNorm((p.name || '') + ' ' + (p.category || ''));
+  const byProduct = words.every(w => base.includes(w));
+  const forms = productForms(p);
+  const opts = forms.length ? [{ id: '', name: 'Unidade' }, ...forms] : [];
+  const hits = [];
+  opts.forEach((f, i) => {
+    const fn = searchNorm(f.name);
+    const own = words.filter(w => fn.includes(w) && !base.includes(w));   // palavras que só o nome da forma tem
+    if (!own.length || !words.every(w => fn.includes(w) || base.includes(w))) return;
+    const score = (fn === own.join(' ') || own.some(w => fn === w)) ? 0 : own.some(w => fn.startsWith(w)) ? 1 : 2;   // igual, começo, meio
+    hits.push({ id: f.id, score, i });
+  });
+  if (!byProduct && !hits.length) return null;
+  return { forms: hits.sort((a, b) => a.score - b.score || a.i - b.i).map(h => h.id) };
+}
+/* ---------- Estoque na maior forma de venda ----------
+   O estoque é guardado em unidades, mas aparece na maior forma de venda do produto:
+   Brahma com grade de 23 e 70 un. → "3 grades + 1 un."; com o pacote de 12 da Heineken, 36 un. → "3 pacotes".
+   Menos que uma embalagem, ou produto sem formas de venda: em unidades ("12 un."). */
+function biggestForm(p){ return productForms(p).slice().sort((a, b) => b.qty - a.qty)[0] || null; }
+// Plural simples de uma palavra: grade → grades, fardo → fardos, isopor → isopores, barril → barris
+function pluralWord(w){
+  if (/ão$/i.test(w)) return w.replace(/ão$/i, 'ões');
+  if (/[aeiouáéíóúâêô]$/i.test(w)) return w + 's';
+  if (/[rz]$/i.test(w)) return w + 'es';
+  if (/m$/i.test(w)) return w.replace(/m$/i, 'ns');
+  if (/il$/i.test(w)) return w.replace(/il$/i, 'is');
+  if (/[aeou]l$/i.test(w)) return w.replace(/l$/i, 'is');
+  if (/n$/i.test(w)) return w + 's';
+  return w;   // termina em s, x, número…
+}
+// Nome da forma para uma contagem: (1, "Grade") → "grade"; (3, "Grade") → "grades"; (2, "Meia grade") → "meias grades"
+function formCountName(name, n){
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  if (/^\d/.test(words[0])) return '× ' + words.join(' ');   // nome que começa com número: "3 × 12 latas"
+  words[0] = words[0].toLowerCase();
+  if (n === 1) return words.join(' ');
+  const out = [pluralWord(words[0])];
+  let i = 1;
+  if (/^mei[ao]$/.test(words[0]) && words[1]) { out.push(pluralWord(words[1].toLowerCase())); i = 2; }
+  return out.concat(words.slice(i)).join(' ');
+}
+// "3 grades", "3 grades + 1 un.", "1 pacote" ou, sem embalagem fechada, "12 un."
+function stockText(p, units){
+  const u = units === undefined ? (p.stock || 0) : units;
+  const big = biggestForm(p);
+  if (!big || u < big.qty) return u + ' un.';
+  const n = Math.floor(u / big.qty), rest = u - n * big.qty;
+  return n + ' ' + formCountName(big.name, n) + (rest ? ' + ' + rest + ' un.' : '');
+}
+// O mesmo, mas '' quando não dá uma embalagem (para mostrar ao lado das unidades)
 function stockBreakdown(p, units){
   const u = units === undefined ? (p.stock || 0) : units;
-  const big = productForms(p).slice().sort((a, b) => b.qty - a.qty)[0];
-  if (!big || u < big.qty) return '';
-  const n = Math.floor(u / big.qty), rest = u - n * big.qty;
-  return n + '× ' + big.name + (rest ? ' + ' + rest + ' un.' : '');
+  const big = biggestForm(p);
+  return big && u >= big.qty ? stockText(p, u) : '';
 }
 // Nome do item com a forma de venda: "Brahma 600ml (Grade 23 un.)"
 function itemLabel(it){ return it.formName ? it.name + ' (' + it.formName + ' ' + it.formQty + ' un.)' : it.name; }
@@ -122,6 +181,8 @@ function saleConsumo(s){ return consumoOfItems(s.items, s); }
 function getCustomer(id){ return state.customers.find(c => c.id === id); }
 function getSale(id){ return state.sales.find(s => s.id === id); }
 function customerName(id){ if (!id) return ''; const c = getCustomer(id); return c ? c.name : 'Cliente removido'; }
+// Nome do cliente da venda: o cadastrado ou, numa venda à vista, só o nome digitado ('' = balcão)
+function saleCustomer(s){ return s.customerId ? customerName(s.customerId) : (s.customerName || ''); }
 function isActive(s){ return s.status !== 'cancelada'; }
 function methodKey(s){ return s.type === 'fiado' ? 'fiado' : (s.paymentMethod || 'nao_informado'); }
 function methodLabel(s){ return METHOD_LABELS[methodKey(s)] || 'Não informado'; }

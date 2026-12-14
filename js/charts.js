@@ -86,13 +86,17 @@ function svgBar(W, H, c){
 }
 
 /* Barras horizontais (ex.: ranking de produtos) */
+// Opcionais: subLabels (segunda linha, menor, embaixo do nome), stacks ([{ values, color }]: a barra
+// dividida em partes, ex.: retirada e no local) e tipValues (texto do balão; pode ter várias linhas).
+const HBAR_SUB_ROW = 42;   // altura de cada linha quando há segunda linha no nome
 function svgHBar(W, H, c){
   const n = c.values.length;
   const money = c.money !== false;
-  const rowH = Math.min(36, (H - 6) / n);
-  const barH = Math.max(8, Math.min(18, rowH * 0.58));
+  const sub = Array.isArray(c.subLabels);
+  const rowH = sub ? HBAR_SUB_ROW : Math.min(36, (H - 6) / n);
+  const barH = Math.max(8, Math.min(sub ? 16 : 18, rowH * 0.58));
   const vals = c.values.map((v, i) => c.valueLabels ? c.valueLabels[i] : (money ? fmt(v) : v + ' un.'));
-  const labelW = Math.min(W * 0.4, Math.max(...c.labels.map(l => textW(l, 12))) + 14);
+  const labelW = Math.min(W * 0.42, Math.max(...c.labels.map(l => textW(l, 12)), ...(sub ? c.subLabels.map(l => textW(l, 10.5)) : [0])) + 14);
   const valW = Math.max(...vals.map(t => textW(t, 11.5, 600))) + 12;
   const pw = Math.max(10, W - labelW - valW);
   const max = Math.max(...c.values, 0) || 1;
@@ -100,10 +104,29 @@ function svgHBar(W, H, c){
   c.values.forEach((v, i) => {
     const y0 = 3 + i * rowH, cy = y0 + rowH / 2;
     const bwid = v > 0 ? Math.max(3, pw * v / max) : 0;
-    s += `<g ${itemAttrs(i, c.labels[i], vals[i])}>`;
+    s += `<g ${itemAttrs(i, c.labels[i], c.tipValues ? c.tipValues[i] : vals[i])}>`;
     s += `<rect x="0" y="${y0}" width="${W}" height="${rowH}" fill="transparent"/>`;
-    s += `<text x="0" y="${cy + 4}" class="lbl">${esc(fitText(c.labels[i], labelW - 14, 12))}</text>`;
-    if (bwid) s += `<path class="bar" d="${roundRightRect(labelW, cy - barH / 2, bwid, barH, 4)}" fill="${c.colors ? c.colors[i] : c.color}"/>`;
+    if (sub) {
+      s += `<text x="0" y="${cy - 3}" class="lbl">${esc(fitText(c.labels[i], labelW - 14, 12))}</text>`;
+      s += `<text x="0" y="${cy + 11}" class="lbl-sub">${esc(fitText(c.subLabels[i] || '', labelW - 14, 10.5))}</text>`;
+    } else {
+      s += `<text x="0" y="${cy + 4}" class="lbl">${esc(fitText(c.labels[i], labelW - 14, 12))}</text>`;
+    }
+    if (bwid && c.stacks) {
+      // partes da barra, da esquerda para a direita; só a última tem o canto arredondado
+      const parts = c.stacks.map(st => ({ v: st.values[i] || 0, color: st.color })).filter(p => p.v > 0);
+      const tot = parts.reduce((a, p) => a + p.v, 0) || 1;
+      let x = labelW;
+      parts.forEach((p, j) => {
+        const w = j === parts.length - 1 ? labelW + bwid - x : bwid * p.v / tot;
+        s += j === parts.length - 1
+          ? `<path class="bar" d="${roundRightRect(x, cy - barH / 2, Math.max(w, 1), barH, 4)}" fill="${p.color}"/>`
+          : `<rect class="bar" x="${x.toFixed(2)}" y="${cy - barH / 2}" width="${Math.max(w, 1).toFixed(2)}" height="${barH}" fill="${p.color}"/>`;
+        x += w;
+      });
+    } else if (bwid) {
+      s += `<path class="bar" d="${roundRightRect(labelW, cy - barH / 2, bwid, barH, 4)}" fill="${c.colors ? c.colors[i] : c.color}"/>`;
+    }
     s += `<text x="${labelW + bwid + 8}" y="${cy + 4}" class="val">${esc(vals[i])}</text>`;
     s += '</g>';
   });
@@ -175,6 +198,11 @@ function drawChart(id){
     const res = svgDonut(W, H, st.cfg);
     inner = res.svg;
     if (res.height > H) { box.style.height = res.height + 'px'; H = res.height; }
+  } else if (st.kind === 'hbar' && Array.isArray(st.cfg.subLabels)) {
+    // nome com segunda linha: o gráfico cresce conforme o número de produtos
+    H = Math.max(120, st.cfg.values.length * HBAR_SUB_ROW + 8);
+    box.style.height = H + 'px';
+    inner = svgHBar(W, H, st.cfg);
   } else {
     H = el.clientHeight || 260;
     inner = st.kind === 'hbar' ? svgHBar(W, H, st.cfg) : svgBar(W, H, st.cfg);
@@ -256,7 +284,7 @@ function aggregateProducts(entries){
     const key = it.productId || it.name;
     const p = getProduct(it.productId);
     let e = map.get(key);
-    if (!e) { e = { name: p ? p.name : it.name, category: it.category || (p && p.category) || 'Outros', qty: 0, revenue: 0, profit: 0, forms: {} }; map.set(key, e); }
+    if (!e) { e = { name: p ? p.name : it.name, category: it.category || (p && p.category) || 'Outros', qty: 0, revenue: 0, profit: 0, forms: {}, modes: {} }; map.set(key, e); }
     const units = itemUnits(it) * en.frac;
     const revenue = itemNet(it) * en.frac;
     const profit = ((it.price - itemCost(it)) * it.qty - (it.discount || 0)) * en.frac;
@@ -269,11 +297,26 @@ function aggregateProducts(entries){
     const f = e.forms[fk] || (e.forms[fk] = { name: size > 1 ? it.formName : null, size, qty: 0, revenue: 0 });
     f.qty += it.qty * en.frac;
     f.revenue += revenue;
+    // E separado por retirada / no local, cada um com as suas formas
+    const mode = itemConsumo(it, en.sale) === 'local' ? 'local' : 'retirada';
+    const m = e.modes[mode] || (e.modes[mode] = { qty: 0, revenue: 0, forms: {} });
+    m.qty += units;
+    m.revenue += revenue;
+    const mf = m.forms[fk] || (m.forms[fk] = { name: size > 1 ? it.formName : null, size, qty: 0, revenue: 0 });
+    mf.qty += it.qty * en.frac;
+    mf.revenue += revenue;
   }));
+  const roundForms = forms => Object.values(forms).map(f => Object.assign(f, { qty: Math.round(f.qty * 100) / 100, revenue: round2(f.revenue) })).sort((a, b) => b.size - a.size);
   return [...map.values()].map(e => Object.assign(e, {
     qty: Math.round(e.qty * 100) / 100, revenue: round2(e.revenue), profit: round2(e.profit),
     // formas em ordem: maior embalagem primeiro, unidade por último
-    forms: Object.values(e.forms).map(f => Object.assign(f, { qty: Math.round(f.qty * 100) / 100, revenue: round2(f.revenue) })).sort((a, b) => b.size - a.size)
+    forms: roundForms(e.forms),
+    // modes.retirada / modes.local: { qty (un.), revenue, forms } ou null quando não saiu daquele jeito
+    modes: ['retirada', 'local'].reduce((o, k) => {
+      const m = e.modes[k];
+      o[k] = m ? { qty: Math.round(m.qty * 100) / 100, revenue: round2(m.revenue), forms: roundForms(m.forms) } : null;
+      return o;
+    }, {})
   })).sort((a, b) => b.revenue - a.revenue);
 }
 

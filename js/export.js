@@ -47,7 +47,7 @@ function saveCSV(filename, rows){
 function exportVendas(){
   const rows = [['Nº', 'Data', 'Hora', 'Cliente', 'Itens', 'Consumo', 'Forma de pagamento', 'Situação', 'Subtotal', 'Desconto', 'Total', 'Atendente']];
   filteredHistory().forEach(s => rows.push([
-    saleLabel(s), fmtDate(s.date), fmtTime(s.date), s.customerId ? customerName(s.customerId) : 'Balcão',
+    saleLabel(s), fmtDate(s.date), fmtTime(s.date), saleCustomer(s) || 'Balcão',
     itemsSummary(s), CONSUMO_LABELS[saleConsumo(s)], methodLabel(s), statusTag(s).replace(/<[^>]+>/g, ''),
     csvNum(saleSubtotal(s)), csvNum(s.discount || 0), csvNum(s.total), s.sellerName || ''
   ]));
@@ -65,10 +65,11 @@ function exportCaixa(){
 }
 function exportRelatorio(){
   const d = reportData();
-  const rows = [['Produto', 'Categoria', 'Vendido como', 'Total (unidades)', 'Faturamento', 'Lucro']];
-  d.prods.forEach(p => rows.push([p.name, p.category, formsSoldText(p.forms), fmtQty(p.qty), csvNum(p.revenue), csvNum(p.profit)]));
+  const rows = [['Produto', 'Categoria', 'Vendido como', 'Retirada', 'Retirada (faturamento)', 'No local', 'No local (faturamento)', 'Total (unidades)', 'Faturamento', 'Lucro']];
+  const m = (p, k) => p.modes[k] ? [formsSoldText(p.modes[k].forms), csvNum(p.modes[k].revenue)] : ['', ''];
+  d.prods.forEach(p => rows.push([p.name, p.category, formsSoldText(p.forms), ...m(p, 'retirada'), ...m(p, 'local'), fmtQty(p.qty), csvNum(p.revenue), csvNum(p.profit)]));
   rows.push([]);
-  rows.push(['Faturamento total (com descontos)', '', '', '', csvNum(d.fat), csvNum(d.lucro)]);
+  rows.push(['Faturamento total (com descontos)', '', '', '', '', '', '', '', csvNum(d.fat), csvNum(d.lucro)]);
   rows.push(['Vendas fiado entram no faturamento e no lucro só quando são recebidas, na data do recebimento.']);
   const label = (PERIODS.find(p => p[0] === ui.reportPeriod) || ['', 'periodo'])[1].toLowerCase().replace(/\s+/g, '-');
   saveCSV('relatorio-' + label + '-' + dayKey(new Date()) + '.csv', rows);

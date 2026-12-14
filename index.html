@@ -137,7 +137,7 @@
       <section class="screen" id="screen-venda">
         <div class="venda-grid">
           <div>
-            <input type="text" id="vendaSearch" class="search-big" placeholder="Buscar produto pelo nome… (Enter adiciona o primeiro da lista)" autocomplete="off">
+            <input type="text" id="vendaSearch" class="search-big" placeholder="Buscar produto ou forma de venda, como grade… (Enter adiciona o primeiro da lista)" autocomplete="off">
             <div class="chip-row" id="vendaCatChips"></div>
             <div id="pickProducts" class="product-grid"></div>
           </div>
@@ -186,12 +186,21 @@
                 </div>
               </div>
 
+              <button class="link-btn cust-optional-btn" id="btnAddCustomerName" style="display:none">＋ Colocar o nome do cliente (opcional)</button>
               <div id="customerPickWrap" style="display:none">
                 <div class="label-row">
-                  <label class="field-label" for="customerSelect">Cliente</label>
+                  <label class="field-label" for="customerSearch" id="customerLabel">Cliente</label>
                   <button class="link-btn" id="btnQuickCustomer">＋ Novo cliente</button>
                 </div>
-                <select id="customerSelect"></select>
+                <!-- Cliente: digite o nome e escolha na lista (ou cadastre ali mesmo) -->
+                <div class="cust-picker" id="customerPicker">
+                  <div class="cust-field">
+                    <input type="text" id="customerSearch" placeholder="Digite o nome do cliente…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="customerOptions">
+                    <button type="button" class="cust-clear" id="customerClear" aria-label="Tirar o cliente" title="Tirar o cliente" hidden>✕</button>
+                  </div>
+                  <div class="cust-options" id="customerOptions" role="listbox" hidden></div>
+                </div>
+                <input type="hidden" id="customerSelect">
                 <div class="hint" id="customerDebtHint"></div>
               </div>
               <div class="hint edit-lock" id="editLockHint" style="display:none"></div>
@@ -220,7 +229,7 @@
               <option value="fiado">Fiado</option>
               <option value="nao_informado">Não informado</option>
             </select>
-            <input type="text" id="vendasSearch" placeholder="Buscar cliente, produto ou nº" autocomplete="off">
+            <input type="text" id="vendasSearch" placeholder="Buscar cliente, produto, forma de venda ou nº" autocomplete="off">
           </div>
         </div>
         <div class="toolbar">
@@ -367,7 +376,7 @@
               <h2 class="section-title" style="margin-top:0">Produtos cadastrados</h2>
               <span class="summary" id="prodSummary"></span>
             </div>
-            <input type="text" id="prodSearch" class="list-search" placeholder="Buscar produto…" autocomplete="off">
+            <input type="text" id="prodSearch" class="list-search" placeholder="Buscar produto ou forma de venda…" autocomplete="off">
             <div class="chip-row" id="prodCatChips"></div>
             <div id="productList"></div>
           </div>
@@ -405,6 +414,9 @@
       <section class="screen" id="screen-relatorio">
         <div class="toolbar">
           <div class="chip-row" id="reportPeriodChips"></div>
+          <div class="toolbar-right">
+            <button class="btn btn-primary btn-small" id="btnDownloadReport">⬇ Baixar relatório</button>
+          </div>
         </div>
 
         <div class="kpi-grid">
@@ -428,7 +440,9 @@
             <div class="chart-box"><div class="svg-chart" id="chartMethods"></div><div class="chart-empty" id="chartMethodsEmpty">Nenhuma venda no período.</div></div>
           </div>
           <div class="chart-card">
-            <div class="ct-title">Produtos mais vendidos <span>(unidades)</span></div>
+            <div class="ct-title ct-title-legend">Produtos mais vendidos <span>(unidades)</span>
+              <span class="ct-legend"><span><i style="background:#3F8A63"></i>Retirada</span><span><i style="background:#C8872E"></i>No local</span></span>
+            </div>
             <div class="chart-box"><div class="svg-chart" id="chartTopProducts"></div><div class="chart-empty" id="chartTopProductsEmpty">Nenhuma venda no período.</div></div>
           </div>
           <div class="chart-card">
@@ -443,7 +457,7 @@
         </div>
         <div class="table-wrap" id="reportTableWrap">
           <table class="data">
-            <thead><tr><th>Produto</th><th>Categoria</th><th>Vendido como</th><th class="num">Total (un.)</th><th class="num">Faturamento</th><th class="num">Lucro</th><th class="num">Lucro %</th></tr></thead>
+            <thead><tr><th>Produto</th><th>Categoria</th><th>Retirada</th><th>No local</th><th class="num">Total (un.)</th><th class="num">Faturamento</th><th class="num">Lucro</th><th class="num">Lucro %</th></tr></thead>
             <tbody id="reportBody"></tbody>
             <tfoot id="reportFoot"></tfoot>
           </table>
@@ -714,6 +728,7 @@
 <script src="js/screens/produtos.js"></script>
 <script src="js/screens/clientes.js"></script>
 <script src="js/screens/relatorio.js"></script>
+<script src="js/reportfile.js"></script>
 <script src="js/screens/gastos.js"></script>
 <script src="js/screens/config.js"></script>
 

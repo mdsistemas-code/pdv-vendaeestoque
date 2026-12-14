@@ -11,7 +11,7 @@ function saleReceiptText(s){
   L.push((isActive(s) ? 'Comprovante de venda ' : 'VENDA CANCELADA ') + saleLabel(s));
   L.push(fmtDate(s.date) + ' às ' + fmtTime(s.date) + ' — ' + CONSUMO_LABELS[saleConsumo(s)].toLowerCase());
   if (s.editedAt) L.push('(alterada em ' + fmtDate(s.editedAt) + ' às ' + fmtTime(s.editedAt) + ')');
-  if (s.customerId) L.push('Cliente: ' + customerName(s.customerId));
+  if (saleCustomer(s)) L.push('Cliente: ' + saleCustomer(s));
   L.push('');
   const misto = saleConsumo(s) === 'misto';
   // Cada item: nome, e embaixo quantidade × valor unitário = total do item
@@ -30,10 +30,10 @@ function saleReceiptText(s){
   }
   L.push('*Total: ' + fmt(s.total) + '*');
   if (s.type === 'fiado') {
-    L.push('Pagamento: fiado (pagar depois)');
+    L.push('Pagamento: ' + (isActive(s) && s.paid ? 'compra quitada' : 'em aberto'));
     if (isActive(s)) {
       if ((s.paidAmount || 0) > 0) L.push('Já pago desta compra: ' + fmt(s.paidAmount));
-      L.push(s.paid ? 'Situação: compra quitada' : '*Falta pagar desta compra: ' + fmt(saleRemaining(s)) + '*');
+      if (!s.paid) L.push('*Falta pagar desta compra: ' + fmt(saleRemaining(s)) + '*');
       const debt = customerDebt(s.customerId);
       if (debt > 0 && Math.abs(debt - saleRemaining(s)) > 0.004) L.push('Total em aberto na sua conta: ' + fmt(debt));
     }
@@ -165,7 +165,7 @@ function saleReceiptBlocks(s){
   const B = rcHeadBlocks();
   B.push({ t: 'title', text: (isActive(s) ? 'Comprovante de venda ' : 'VENDA CANCELADA ') + saleLabel(s) });
   const info = [fmtDate(s.date) + ' às ' + fmtTime(s.date), CONSUMO_LABELS[saleConsumo(s)]];
-  if (s.customerId) info.push('Cliente: ' + customerName(s.customerId));
+  if (saleCustomer(s)) info.push('Cliente: ' + saleCustomer(s));
   if (s.sellerName) info.push('Atendente: ' + s.sellerName);
   if (s.editedAt) info.push('(alterada em ' + fmtDate(s.editedAt) + ' às ' + fmtTime(s.editedAt) + ')');
   B.push({ t: 'info', lines: info }, { t: 'sep' });
@@ -178,10 +178,12 @@ function saleReceiptBlocks(s){
   }
   B.push({ t: 'row', l: 'TOTAL', r: fmt(s.total), cls: 'total' }, { t: 'sep' });
   if (s.type === 'fiado') {
-    B.push({ t: 'row', l: 'Pagamento', r: 'Fiado (pagar depois)' });
+    // Venda para pagar depois: "Em aberto" (ou "Quitada", depois de paga toda)
+    const quitada = isActive(s) && s.paid;
+    B.push({ t: 'row', l: 'Pagamento', r: quitada ? 'Quitada' : 'Em aberto' });
     if (isActive(s)) {
       if ((s.paidAmount || 0) > 0) B.push({ t: 'row', l: 'Já pago', r: fmt(s.paidAmount) });
-      B.push(s.paid ? { t: 'row', l: 'Situação', r: 'Quitada' } : { t: 'row', l: 'Falta pagar', r: fmt(saleRemaining(s)), cls: 'bold' });
+      if (!s.paid) B.push({ t: 'row', l: 'Falta pagar', r: fmt(saleRemaining(s)), cls: 'bold' });
     }
   } else {
     B.push({ t: 'row', l: 'Pagamento', r: methodLabel(s) });
@@ -192,8 +194,8 @@ function saleReceiptBlocks(s){
   return B;
 }
 
-// Extrato impresso do cliente: compras em aberto (com itens e valor unitário) e o total em aberto.
-// Como o extrato enviado em texto, não traz a lista de pagamentos nem usa a palavra "fiado".
+// Extrato impresso do cliente: compras em aberto (com itens e valor unitário), total, já pago e quanto falta de cada uma,
+// e o total em aberto. Como o extrato enviado em texto, não traz a lista de pagamentos nem usa a palavra "fiado".
 function customerStatementBlocks(customerId){
   const c = getCustomer(customerId);
   const open = openFiadoSales(customerId).sort((a, b) => new Date(a.date) - new Date(b.date));

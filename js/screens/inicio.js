@@ -49,7 +49,7 @@ function renderInicio(){
       <div class="list-row">
         <div class="lr-main">
           <div class="name">${esc(p.name)}</div>
-          <div class="meta">${isOut(p) ? '<span class="neg">Sem estoque</span>' : '<b>' + (p.stock || 0) + '</b> un. (mín. ' + p.minStock + ')'}</div>
+          <div class="meta">${isOut(p) ? '<span class="neg">Sem estoque</span>' : '<b>' + esc(stockText(p)) + '</b> (mín. ' + esc(stockText(p, p.minStock)) + ')'}</div>
         </div>
         <button class="btn btn-outline btn-xs" data-stock="${p.id}">Dar entrada</button>
       </div>`).join('') + (low.length > 8 ? `<button class="link-btn" data-goto="produtos">Ver os outros ${low.length - 8}</button>` : '');
@@ -111,7 +111,7 @@ function renderHomeCharts(monthE, today){
 }
 
 function saleRowHTML(s){
-  const cliente = s.customerId ? esc(customerName(s.customerId)) : 'Venda no balcão';
+  const cliente = saleCustomer(s) ? esc(saleCustomer(s)) : 'Venda no balcão';
   const color = !isActive(s) ? '' : (s.type === 'fiado' ? (s.paid ? 'green' : 'rust') : 'amber');
   return `
     <div class="list-row clickable" data-sale="${s.id}">

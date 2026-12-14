@@ -164,7 +164,7 @@ function addFormRow(name){
   focusLater(() => $(name ? '.f-qty' : '.f-name', row), 50);
 }
 // Dica de cada forma: quanto daria vendendo na unidade e o lucro da forma.
-// E, embaixo do estoque, quanto ele dá na maior forma (92 un. = 4× Grade).
+// E, embaixo do estoque, quanto ele dá na maior forma (92 un. = 4 grades).
 function updateFormHints(){
   const typedForms = $$('#prodForms .form-row').map(row => ({ id: 'x', name: $('.f-name', row).value.trim(), qty: parseQty($('.f-qty', row).value), price: 1 }))
     .filter(f => f.name && f.qty > 1);
@@ -318,7 +318,7 @@ function openStockModal(id){
   const breakdown = stockBreakdown(p);
   const sheet = openModal(`
     <h3>Entrada de estoque</h3>
-    <div class="sub">${esc(p.name)} — estoque atual: <b>${p.stock || 0} un.</b>${breakdown ? ' (' + esc(breakdown) + ')' : ''}</div>
+    <div class="sub">${esc(p.name)} — estoque atual: <b>${esc(stockText(p))}</b>${breakdown ? ' (' + (p.stock || 0) + ' un.)' : ''}</div>
     <label class="field-label" for="stQty">Quantidade que chegou</label>
     <div class="row-2">
       <input type="text" inputmode="numeric" id="stQty" placeholder="Ex: 2" autocomplete="off">
@@ -379,7 +379,7 @@ function openStockModal(id){
     const bd = stockBreakdown(p, after);
     const parts = [];
     if (t.pk.size > 1) parts.push('Vão entrar ' + t.q + ' × ' + t.pk.size + ' = ' + t.total + ' un.');
-    parts.push('O estoque vai ficar com ' + after + ' un.' + (bd ? ' (' + bd + ').' : ''));
+    parts.push('O estoque vai ficar com ' + (bd ? bd + ' (' + after + ' un.).' : after + ' un.'));
     const c = parseMoney(costEl.value);
     if (t.pk.size > 1 && !isNaN(c) && c > 0) parts.push('Custo por unidade: ' + fmt(c / t.pk.size) + '.');
     el.textContent = parts.join(' ');
@@ -426,7 +426,7 @@ function productRowHTML(p){
       <div class="lr-thumb ${safeImage(p.image) ? 'zoomable' : ''}" ${safeImage(p.image) ? 'data-pimg="' + p.id + '" title="Ver imagem"' : ''}>${productThumbHTML(p, 48)}</div>
       <div class="lr-main lr-grow">
         <div class="name">${esc(p.name)} ${tag}</div>
-        <div class="meta">Estoque <b>${p.stock || 0}</b> un.${stockBreakdown(p) ? ' = ' + esc(stockBreakdown(p)) : ''}${p.minStock ? ' (mín. ' + p.minStock + ')' : ''} — custo ${fmt(cost)} — lucro <span class="${margin >= 0 ? 'pos' : 'neg'}">${fmt(margin)}${cost > 0 ? ' (' + Math.round(margin / cost * 100) + '%)' : ''}</span></div>
+        <div class="meta">Estoque <b>${esc(stockText(p))}</b>${stockBreakdown(p) ? ' = ' + (p.stock || 0) + ' un.' : ''}${p.minStock ? ' (mín. ' + esc(stockText(p, p.minStock)) + ')' : ''} — custo ${fmt(cost)} — lucro <span class="${margin >= 0 ? 'pos' : 'neg'}">${fmt(margin)}${cost > 0 ? ' (' + Math.round(margin / cost * 100) + '%)' : ''}</span></div>
         ${productForms(p).length ? '<div class="meta">Também vende: ' + productForms(p).map(f => esc(f.name) + ' (' + f.qty + ' un.) <b>' + fmt(f.price) + '</b>').join(' · ') + '</div>' : ''}
       </div>
       <div class="right">
@@ -457,10 +457,9 @@ function renderProdutos(){
   if (!isReady()) { wrap.innerHTML = loadingHTML(); return; }
   if (!state.products.length) { wrap.innerHTML = '<div class="empty-state">Nenhum produto cadastrado. Use o formulário ao lado para adicionar o primeiro.</div>'; return; }
 
-  const q = ui.prodSearch.trim().toLowerCase();
   const filtered = state.products
     .filter(p => ui.prodCat === 'Todas' || (p.category || 'Outros') === ui.prodCat)
-    .filter(p => !q || p.name.toLowerCase().includes(q))
+    .filter(p => productSearch(p, ui.prodSearch))   // nome, categoria ou forma de venda
     .sort(byName);
   if (!filtered.length) { wrap.innerHTML = '<div class="empty-state">Nenhum produto encontrado.</div>'; return; }
 

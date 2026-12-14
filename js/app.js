@@ -270,7 +270,7 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-mclose]'); if (c) closeMobileForm(c.dataset.mclose);
 });
 if (window.matchMedia) matchMedia(MOBILE_QUERY).addEventListener('change', () => { updateMobileCartBar(); });
-if (!canAutoFocus()) $('#vendaSearch').placeholder = 'Buscar produto…';
+if (!canAutoFocus()) $('#vendaSearch').placeholder = 'Buscar produto ou forma de venda…';
 
 /* =========================================================
    Inicialização

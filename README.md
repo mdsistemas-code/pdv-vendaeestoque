@@ -168,26 +168,53 @@ No cadastro do produto, os valores de cima são os da **unidade**. Em **Formas d
 
 Abaixo de cada forma aparece quanto daria vendendo na unidade e o lucro da forma.
 
-**O estoque é sempre contado em unidades.** Vender 1 grade de 23 baixa 23 unidades. Cancelar ou editar a venda devolve as unidades certas. Na lista de produtos, o estoque aparece também na maior forma: "Estoque 81 un. = 3× Grade + 12 un.". No cadastro, embaixo do campo de estoque, aparece quanto aquele número dá em grades.
+**O estoque é sempre contado em unidades.** Vender 1 grade de 23 baixa 23 unidades. Cancelar ou editar a venda devolve as unidades certas. **Onde o estoque aparece, ele vem na maior forma de venda do produto.** A Brahma com grade de 23 e 81 un. mostra "3 grades + 12 un."; uma cerveja com pacote de 12 e 36 un. mostra "3 pacotes". Isso vale nos cartões da Nova venda, na lista de produtos (com as unidades ao lado: "Estoque 3 grades + 12 un. = 81 un. (mín. 1 grade)"), no aviso de estoque para repor do Início e na entrada de estoque. Com menos de uma embalagem fechada, ou num produto sem formas de venda, aparece em unidades ("12 un."). O estoque mínimo continua sendo cadastrado em unidades, mas também aparece na maior forma. No cadastro, embaixo do campo de estoque, aparece quanto aquele número dá na maior forma.
 
 **Entrada de estoque em grade, caixa ou qualquer embalagem.** Clique em **Entrada** no produto e escolha como a mercadoria chegou:
 - **Unidades**;
 - uma das formas de venda do produto, como **Grade (23 un.)**;
 - **Outra embalagem…**, em que você diz quantas unidades tem cada uma. Serve para produtos sem formas cadastradas, ou para uma caixa que você não vende fechada.
 
-A janela mostra a conta antes de confirmar: "Vão entrar 2 × 23 = 46 un. O estoque vai ficar com 58 un. (2× Grade + 12 un.)". O valor de custo também pode ser o da embalagem, como o custo de cada grade. O sistema divide pelas unidades e guarda o custo de cada unidade.
+A janela mostra a conta antes de confirmar: "Vão entrar 2 × 23 = 46 un. O estoque vai ficar com 2 grades + 12 un. (58 un.)". O valor de custo também pode ser o da embalagem, como o custo de cada grade. O sistema divide pelas unidades e guarda o custo de cada unidade.
 
 Na **Nova venda**, o cartão de um produto com formas de venda mostra um botão para cada forma com o preço, como **Unidade R$ 9,00**, **Meia grade 12 R$ 100,00** e **Grade 23 R$ 190,00**. Clicar no cartão fora dos botões adiciona 1 unidade. Cada forma vira uma linha própria no carrinho, por exemplo "Grade 23 un. · R$ 190,00 cada", com a sua quantidade, desconto e a escolha retirada / no local. Um botão fica apagado quando não há unidades suficientes para aquela forma. A bolinha no cartão mostra quantas unidades do produto já estão no carrinho.
 
+**Buscar pela forma de venda.** Na busca da **Nova venda**, dá para digitar o nome da forma, como `grade`, `meia` ou `fardo`. Aparecem os produtos vendidos daquele jeito, com o botão da forma destacado, e o **Enter** coloca na comanda 1 daquela forma (1 grade, e não 1 unidade). Dá para juntar com o nome do produto: `brahma grade` ou `skol fardo`. Se você chama a forma por um apelido, use o apelido como nome dela no cadastro, e a busca acha por ele. A busca não diferencia maiúsculas nem acentos. A busca da tela **Produtos** e a da lista de **Vendas** também acham pelo nome da forma.
+
 Na venda gravada, no comprovante e nos detalhes, o item aparece como "Brahma 600ml (Grade 23 un.)".
 
-**No Relatório**, a tabela de produtos tem a coluna **Vendido como**, que mostra quanto saiu em cada forma, como "3× Grade (23 un.)", "1× Meia grade (12 un.)" e "15 un.". Quando o produto saiu em mais de uma forma, aparece também o faturamento de cada uma. A coluna **Total (un.)** soma tudo em unidades, e a exportação CSV traz as duas informações.
+### Baixar o relatório (PDF ou planilha)
+
+Na tela **Relatório**, o botão **⬇ Baixar relatório** abre uma janela com três escolhas:
+
+- **Período:** Hoje, 7 dias, 30 dias, Este mês, Mês passado, Tudo, **Um dia** (escolha a data) ou **Entre datas** (de… até…). Começa no mesmo período que está na tela.
+- **Tipo:**
+  - **Resumido:** os indicadores (faturamento, lucro bruto e líquido, margem, custo, nº de vendas, ticket médio, descontos, gastos, fiado vendido, recebido e em aberto), formas de pagamento, retirada × consumo no local, por categoria, dia a dia (mês a mês em períodos longos) e os 10 produtos mais vendidos.
+  - **Completo (detalhado):** tudo do resumido, mais todos os produtos (com como saíram na retirada e no local), cada venda do período com os itens, cliente, pagamento e situação, os recebimentos de fiado, os gastos pagos, o fiado em aberto por cliente e as vendas canceladas.
+- **Formato:**
+  - **PDF:** abre no celular e no computador, dá para imprimir ou mandar pelo WhatsApp. Tem o nome do sistema no topo e "Página X de Y" no rodapé.
+  - **Planilha (Excel):** arquivo .xlsx que abre no Excel, Google Planilhas, LibreOffice e WPS. Cada parte fica numa aba (Resumo, Por dia, Produtos, Vendas, Itens vendidos, Recebimentos, Gastos, Fiado em aberto, Canceladas), com valores em R$, datas de verdade e o cabeçalho travado. Na aba **Itens vendidos** cada item vem numa linha, com custo, lucro e o valor normal quando o preço foi alterado no carrinho.
+
+A janela mostra, antes de baixar, quantas vendas e quanto de faturamento tem o período escolhido. O arquivo sai com o tipo e as datas no nome (ex.: `relatorio-completo-2026-12-01_a_2026-12-14.pdf`). O faturamento segue a mesma regra da tela: o fiado entra quando é recebido.
+
+**No Relatório**, a tabela **Desempenho por produto** tem as colunas **Retirada** e **No local**. Cada uma mostra quanto saiu em cada forma, como "3× Grade (23 un.)", "1× Meia grade (12 un.)" e "15 un.", com o faturamento de cada linha. Quando o produto não saiu de um dos jeitos, aparece "—". A coluna **Total (un.)** soma tudo em unidades, e o rodapé traz o total da retirada e do consumo no local.
+
+No gráfico **Produtos mais vendidos**, embaixo do nome de cada produto aparece como ele saiu ("1× Grade · 4 un."). A barra é dividida em verde (retirada) e laranja (no local). No computador, parar o mouse em cima mostra o detalhe de cada parte. A exportação CSV traz tudo isso: vendido como, retirada e no local, com o faturamento de cada um.
 
 ---
 
 ## Retirada e consumo no local
 
 O produto pode ter dois preços: **Venda: retirada** (obrigatório) e **Venda: no local** (opcional). Se o valor no local ficar em branco, o produto custa o mesmo nas duas situações. A lista de produtos mostra o preço no local abaixo do de retirada.
+
+**Cliente da venda: digitar o nome.** O campo do cliente agora é de digitar. Comece a escrever o nome (ou parte do telefone) e escolha na lista, tocando no nome ou usando as setas e o Enter. A lista mostra quem já deve. Se o nome não estiver cadastrado, a própria lista oferece **＋ Cadastrar “nome” como cliente**. O ✕ dentro do campo tira o cliente escolhido.
+
+- **Fiado:** o cliente é obrigatório e precisa ser cadastrado, porque é nele que a conta fica.
+- **À vista:** o nome é opcional. Toque em **＋ Colocar o nome do cliente (opcional)**, acima do total, e digite. Se for um cliente cadastrado, a venda fica ligada a ele (e aparece no histórico dele em Clientes). Se não for, dá para usar só o nome nesta venda, sem cadastrar ninguém. O nome aparece no cupom, na lista de vendas, no Caixa do dia e na exportação. Sem nome, a venda continua sendo "Balcão".
+
+**Editar o valor no carrinho.** Na comanda, o valor do item (ex.: "R$ 4,50 un." ou "Grade 23 un. · R$ 190,00 cada") é um botão: toque nele e digite o valor que vai ser cobrado nesta venda. O cadastro do produto não muda. O item alterado fica destacado, com o valor normal riscado ao lado, e o total já é recalculado. Itens que você acrescentar depois na mesma linha entram com o mesmo valor. O desconto do item, se houver, continua valendo em cima do novo valor. Para desfazer, abra de novo e use **Voltar ao valor normal**. Nos detalhes da venda, o item alterado mostra embaixo o valor normal, e o lucro é calculado com o valor cobrado.
+
+**Quantidade digitada.** Na comanda, o número entre o **−** e o **+** é um campo: clique (ou toque) nele e digite a quantidade, como `24`. O número já vem selecionado, então é só digitar por cima. O total muda enquanto você digita. Ao apertar **Enter** ou sair do campo, o sistema confere com o estoque: se não houver o bastante, a quantidade fica no máximo possível e aparece um aviso. Digitar **0** tira o item da comanda, apagar e sair do campo volta para a quantidade de antes, e **Esc** desfaz. Numa linha de grade, a quantidade é de grades (2 = 2 grades = 46 un.).
 
 Na comanda (carrinho), **cada produto** tem a escolha **Retirada | No local**, e o preço daquele produto muda na hora. O produto entra na comanda como retirada. Clicar de novo num produto que já está na comanda soma na mesma linha, na forma que ela já tem: se você passou a Skol para **No local**, os próximos cliques na Skol também entram no local. O cartão do produto mostra o preço da forma em que ele vai entrar. Depois de cada venda, a comanda começa vazia.
 
@@ -243,7 +270,7 @@ O sistema calcula o **lucro líquido** (lucro das vendas menos os gastos pagos),
 ## Cupom: imprimir ou compartilhar
 
 - Logo depois de finalizar uma venda, o aviso mostra os botões **Imprimir** e **Compartilhar**. A venda também pode ser impressa ou compartilhada depois, em **Vendas →** clique na venda **→ Imprimir cupom** ou **Compartilhar**. A janela de compartilhar também tem o botão **Imprimir**.
-- O cupom traz cada item com a **quantidade × valor unitário** e o total do item, por exemplo "2 x R$ 4,50 = R$ 9,00". Para uma grade, aparece "1 x R$ 190,00". Depois vêm os descontos, o total, a forma de pagamento (com troco, se houver) e a frase "Não é documento fiscal".
+- O cupom traz cada item com a **quantidade × valor unitário** e o total do item, por exemplo "2 x R$ 4,50 = R$ 9,00". Para uma grade, aparece "1 x R$ 190,00". Depois vêm os descontos, o total, a forma de pagamento (com troco, se houver) e a frase "Não é documento fiscal". Numa venda para pagar depois, o pagamento aparece como **Em aberto** (e não "fiado"), com quanto já foi pago e quanto falta; depois de paga toda, aparece **Quitada**.
 - **Imprimir no computador** abre direto a janela de impressão, e só o cupom é impresso. A largura se ajusta ao papel: bobina de 58 mm, de 80 mm ou folha comum. Escolha a impressora e o tamanho do papel nessa janela.
 - **Imprimir no celular** abre a pergunta "Escolha como imprimir", com o cupom à vista e duas opções:
   - **Imagem do cupom**, a mais segura no celular. Gera uma imagem do cupom na largura da bobina de 80 mm e abre o compartilhar do celular. Para impressora térmica Bluetooth, escolha o aplicativo da impressora. Dá também para mandar no WhatsApp, usar **Imprimir** do celular ou salvar. Se o aparelho não tiver esse compartilhar, a imagem é salva.

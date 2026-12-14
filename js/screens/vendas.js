@@ -14,7 +14,7 @@ function openSaleDetails(id){
   const hasItemDisc = itemsDisc > 0;
   const misto = saleConsumo(s) === 'misto';
   const rows = (s.items || []).map(it => `
-    <tr><td>${esc(itemLabel(it))}${misto ? ' <span class="muted">· ' + (itemConsumo(it, s) === 'local' ? 'no local' : 'retirada') + '</span>' : ''}</td><td class="num">${it.qty}</td><td class="num">${fmt(it.price)}</td>${hasItemDisc ? `<td class="num">${it.discount ? '<span class="neg">− ' + fmt(it.discount) + '</span>' + (itemDiscountNote(it) ? ' <span class="muted">(' + itemDiscountNote(it) + ')</span>' : '') : '—'}</td>` : ''}<td class="num">${fmt(itemNet(it))}</td></tr>`).join('');
+    <tr><td>${esc(itemLabel(it))}${misto ? ' <span class="muted">· ' + (itemConsumo(it, s) === 'local' ? 'no local' : 'retirada') + '</span>' : ''}</td><td class="num">${it.qty}</td><td class="num">${fmt(it.price)}${it.priceEdited && typeof it.listPrice === 'number' ? '<div class="muted small-note" title="Valor alterado no carrinho">normal ' + fmt(it.listPrice) + '</div>' : ''}</td>${hasItemDisc ? `<td class="num">${it.discount ? '<span class="neg">− ' + fmt(it.discount) + '</span>' + (itemDiscountNote(it) ? ' <span class="muted">(' + itemDiscountNote(it) + ')</span>' : '') : '—'}</td>` : ''}<td class="num">${fmt(itemNet(it))}</td></tr>`).join('');
   const facts = [
     ['Subtotal', fmt(sub)],
     (hasItemDisc ? ['Descontos nos itens', '− ' + fmt(itemsDisc)] : null),
@@ -28,7 +28,7 @@ function openSaleDetails(id){
 
   const sheet = openModal(`
     <h3>Venda ${saleLabel(s)}</h3>
-    <div class="sub">${fmtDate(s.date)} às ${fmtTime(s.date)} — ${s.customerId ? esc(customerName(s.customerId)) : 'Venda no balcão'}${s.sellerName ? ' — atendido por ' + esc(s.sellerName) : ''}</div>
+    <div class="sub">${fmtDate(s.date)} às ${fmtTime(s.date)} — ${saleCustomer(s) ? esc(saleCustomer(s)) : 'Venda no balcão'}${s.sellerName ? ' — atendido por ' + esc(s.sellerName) : ''}</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
       ${statusTag(s)} <span class="tag neutral">${methodLabel(s)}</span> <span class="tag neutral">${CONSUMO_LABELS[saleConsumo(s)]}</span>
     </div>
@@ -91,13 +91,14 @@ async function cancelSale(id, opts){
    ========================================================= */
 function filteredHistory(){
   const r = periodRange(ui.vendasPeriod);
-  const q = ui.vendasSearch.trim().toLowerCase();
+  const q = searchNorm(ui.vendasSearch);
   return sortedSales().filter(s => {
     if (!ui.vendasShowCanceled && !isActive(s)) return false;
     if (!inRange(s.date, r)) return false;
     if (ui.vendasMethod !== 'todas' && methodKey(s) !== ui.vendasMethod) return false;
     if (q) {
-      const hay = [saleLabel(s), customerName(s.customerId), ...(s.items || []).map(i => i.name)].join(' ').toLowerCase();
+      // cliente, nº, produto ou forma de venda ("grade"), sem diferença de acentos
+      const hay = searchNorm([saleLabel(s), saleCustomer(s), ...(s.items || []).map(i => i.name + ' ' + (i.formName || ''))].join(' '));
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -117,7 +118,7 @@ function renderVendas(){
     <tr class="clickable ${isActive(s) ? '' : 'canceled'}" data-sale="${s.id}">
       <td class="nowrap"><b>${saleLabel(s)}</b>${(s.edits || []).length ? ' <span class="edited-mark" title="Venda editada">editada</span>' : ''}</td>
       <td class="nowrap">${fmtDate(s.date)} <span class="muted">${fmtTime(s.date)}</span></td>
-      <td>${s.customerId ? esc(customerName(s.customerId)) : '<span class="muted">Balcão</span>'}</td>
+      <td>${saleCustomer(s) ? esc(saleCustomer(s)) : '<span class="muted">Balcão</span>'}</td>
       <td class="items-cell" title="${esc(itemsSummary(s))}">${esc(itemsSummary(s))}</td>
       <td class="nowrap">${methodLabel(s)}${saleConsumo(s) === 'local' ? ' <span class="muted">· no local</span>' : saleConsumo(s) === 'misto' ? ' <span class="muted">· retirada e no local</span>' : ''}</td>
       <td class="num"><b>${fmt(s.total)}</b></td>

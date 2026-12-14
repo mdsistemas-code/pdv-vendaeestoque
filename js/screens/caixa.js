@@ -31,7 +31,7 @@ function caixaData(key){
   const movements = [
     ...daySales.map(s => ({
       date: s.date, kind: 'Venda ' + saleLabel(s),
-      desc: (s.customerId ? customerName(s.customerId) + ' — ' : '') + itemsSummary(s),
+      desc: (saleCustomer(s) ? saleCustomer(s) + ' — ' : '') + itemsSummary(s),
       method: methodLabel(s), value: s.total, canceled: !isActive(s), saleId: s.id
     })),
     ...dayPays.map(p => ({
