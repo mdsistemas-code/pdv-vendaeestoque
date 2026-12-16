@@ -189,6 +189,7 @@ function cartItemsDiscount(){ return round2(Object.keys(cart).reduce((a, k) => a
    Troca o valor de cada unidade (ou de cada grade, fardo...) só nesta venda; o cadastro do produto não muda.
    O desconto do item, se houver, continua valendo em cima do novo valor. */
 function openItemPrice(key){
+  if (!can('desconto')) { noPermission('mudar o valor no carrinho'); return; }
   const p = getProduct(lineProduct(key));
   if (!p) return;
   const base = basePrice(key), cur = linePrice(key);
@@ -246,6 +247,7 @@ function openItemPrice(key){
 
 // Desconto no item: só em valor (R$), em cada unidade (ou em cada grade, fardo...) da linha
 function openItemDiscount(key){
+  if (!can('desconto')) { noPermission('dar desconto'); return; }
   const p = getProduct(lineProduct(key));
   if (!p) return;
   const price = linePrice(key);
@@ -352,7 +354,7 @@ function renderCart(){
     const d = cartDiscounts[k];
     const discBtn = d
       ? `<button class="disc-tag" data-act="disc" data-id="${k}" title="Alterar desconto">${cartDiscountTag(k)}</button>`
-      : `<button class="link-btn ci-disc" data-act="disc" data-id="${k}">＋ desconto</button>`;
+      : `<button class="link-btn ci-disc need-desconto" data-act="disc" data-id="${k}">＋ desconto</button>`;
     const form = lineForm(k);
     const each = form ? ' cada' : ' un.';
     // O valor é um botão: toque para editar. Alterado: mostra o normal riscado e fica destacado.
@@ -421,6 +423,7 @@ function renderCartTotals(){
 }
 
 function applySaleTypeUI(){
+  if (currentUser && !currentUser.pendingProfile && ui.saleType === 'fiado' && !can('fiado')) ui.saleType = 'avista';   // sem permissão de fiado
   $$('#saleTypeSeg button').forEach(b => b.classList.toggle('active', b.dataset.type === ui.saleType));
   $$('#paymentSeg button').forEach(b => b.classList.toggle('active', b.dataset.pm === ui.pm));
   $$('#cardTypeSeg button').forEach(b => b.classList.toggle('active', b.dataset.ct === ui.cardType));
@@ -670,6 +673,7 @@ function editLockInfo(){
 }
 
 async function startEditSale(id){
+  if (!can('editarVendas')) { noPermission('editar vendas'); return; }
   const s = getSale(id);
   if (!s || !isActive(s)) { toast('Só dá para editar vendas que não foram canceladas.', 'error'); return; }
   const missing = (s.items || []).filter(it => !getProduct(it.productId));

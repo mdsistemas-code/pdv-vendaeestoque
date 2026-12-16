@@ -24,7 +24,8 @@ function renderInicio(){
   setText('statLucroSub', fatMes > 0 ? 'Margem de ' + Math.round(lucroMes / fatMes * 100) + '% sobre as vendas' : 'Sem vendas no mês');
   const gastosMes = sumBy(paidExpensesIn(periodRange('mes')), e => e.amount);
   setText('statGastos', fmt(gastosMes));
-  setText('statGastosSub', 'Lucro líquido: ' + fmt(lucroMes - gastosMes));
+  setText('statGastosSub', can('lucro') && can('relatorio') ? 'Lucro líquido: ' + fmt(lucroMes - gastosMes) : '');
+  setText('homeHello', 'Olá, ' + (currentUser ? String(currentUser.name || '').split(' ')[0] : '') + '!');
   const vencidas = state.expenses.filter(expenseIsOverdue);
   const venceHoje = state.expenses.filter(e => expenseIsOpen(e) && e.date === today);
   const bills = $('#billsNotice');
@@ -51,7 +52,7 @@ function renderInicio(){
           <div class="name">${esc(p.name)}</div>
           <div class="meta">${isOut(p) ? '<span class="neg">Sem estoque</span>' : '<b>' + esc(stockText(p)) + '</b> (mín. ' + esc(stockText(p, p.minStock)) + ')'}</div>
         </div>
-        <button class="btn btn-outline btn-xs" data-stock="${p.id}">Dar entrada</button>
+        <button class="btn btn-outline btn-xs need-estoque" data-stock="${p.id}">Dar entrada</button>
       </div>`).join('') + (low.length > 8 ? `<button class="link-btn" data-goto="produtos">Ver os outros ${low.length - 8}</button>` : '');
   }
 

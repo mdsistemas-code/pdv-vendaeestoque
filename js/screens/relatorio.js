@@ -47,12 +47,12 @@ function renderRelatorio(){
       <td class="sold-as">${modeSoldHTML(p.modes.retirada)}</td>
       <td class="sold-as">${modeSoldHTML(p.modes.local)}</td>
       <td class="num">${fmtQty(p.qty)}</td><td class="num">${fmt(p.revenue)}</td>
-      <td class="num ${p.profit >= 0 ? 'pos' : 'neg'}">${fmt(p.profit)}</td>
-      <td class="num">${costTotal > 0 ? Math.round(p.profit / costTotal * 100) + '%' : '—'}</td>
+      <td class="num need-lucro ${p.profit >= 0 ? 'pos' : 'neg'}">${fmt(p.profit)}</td>
+      <td class="num need-lucro">${costTotal > 0 ? Math.round(p.profit / costTotal * 100) + '%' : '—'}</td>
     </tr>`;
   }).join('');
   const modeTotal = k => round2(sumBy(d.prods, p => p.modes[k] ? p.modes[k].revenue : 0));
-  $('#reportFoot').innerHTML = d.prods.length ? `<tr><td colspan="2">Total (antes do desconto geral)</td><td class="sold-total">${fmt(modeTotal('retirada'))}</td><td class="sold-total">${fmt(modeTotal('local'))}</td><td class="num">${fmtQty(d.prods.reduce((a, p) => a + p.qty, 0))}</td><td class="num">${fmt(sumBy(d.prods, p => p.revenue))}</td><td class="num">${fmt(sumBy(d.prods, p => p.profit))}</td><td></td></tr>` : '';
+  $('#reportFoot').innerHTML = d.prods.length ? `<tr><td colspan="2">Total (antes do desconto geral)</td><td class="sold-total">${fmt(modeTotal('retirada'))}</td><td class="sold-total">${fmt(modeTotal('local'))}</td><td class="num">${fmtQty(d.prods.reduce((a, p) => a + p.qty, 0))}</td><td class="num">${fmt(sumBy(d.prods, p => p.revenue))}</td><td class="num need-lucro">${fmt(sumBy(d.prods, p => p.profit))}</td><td class="need-lucro"></td></tr>` : '';
 
   renderReportCharts(d);
 }

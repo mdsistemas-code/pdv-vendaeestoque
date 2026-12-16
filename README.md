@@ -24,6 +24,7 @@ deposito-bebidas/
     ├── state.js          Estado do sistema e constantes (categorias padrão etc.)
     ├── storage.js        Banco de dados: modo local (navegador) ou Firebase (nuvem)
     ├── ui.js             Avisos, janelas e confirmações
+    ├── perms.js          Perfis (Balcão, Funcionário, Gerente, Dono) e permissões
     ├── auth.js           Login, senhas, usuários e código de recuperação
     ├── charts.js         Gráficos (desenhados pelo próprio sistema, em SVG)
     ├── export.js         Download de arquivos e exportação CSV
@@ -64,11 +65,11 @@ Abra o arquivo `index.html` com dois cliques. Ele abre no navegador e já funcio
 
 **Usuário ou e-mail.** O login tem um campo só, **Usuário ou e-mail**: o sistema reconhece sozinho o que foi digitado (com "@" é e-mail). Ao criar o acesso, seja na tela **Crie o seu acesso** ou em **Novo usuário**, digite no mesmo campo um nome de usuário (como `ze`) ou um e-mail (como `ze@gmail.com`). Uma conta pode ter os dois: cada pessoa pode cadastrar o próprio e-mail em **Configurações → Cadastrar meu e-mail**, confirmando com a senha, e o administrador pode cadastrar o e-mail dos outros no botão **E-mail** da lista. Depois disso, ela entra com qualquer um dos dois. O e-mail aqui serve só para entrar: no modo local, o sistema não envia mensagens (a senha esquecida continua sendo recuperada pelo código de recuperação).
 
-**Outras pessoas.** Em **Configurações → Usuários e senhas**, um administrador cria um usuário para cada pessoa (por exemplo, quem fica no caixa). As vendas, os recebimentos de fiado, os gastos e as alterações de venda registram quem fez cada coisa.
+**Outras pessoas.** Em **Configurações → Usuários e permissões**, o dono cria um usuário para cada pessoa (por exemplo, quem fica no balcão). As vendas, os recebimentos de fiado, os gastos e as alterações de venda registram quem fez cada coisa. Veja a seção **Usuários, perfis e permissões** logo abaixo.
 
-- **Só o administrador cadastra pessoas.** A tela de entrada não tem opção de criar conta: quem não tem acesso pede ao administrador, que cria em **Novo usuário**.
-- Só **administradores** criam e removem usuários, definem uma nova senha para outra pessoa e tornam alguém administrador. Cada pessoa pode trocar a própria senha.
-- Não dá para remover o último administrador nem a si mesmo.
+- **Só quem tem a permissão de usuários cadastra pessoas.** A tela de entrada não tem opção de criar conta: quem não tem acesso pede ao dono, que cria em **Novo usuário**.
+- Cada pessoa pode trocar a própria senha.
+- Não dá para remover a si mesmo nem a última pessoa que gerencia usuários.
 - **Manter conectado neste aparelho:** o sistema não pede a senha de novo naquele computador até alguém clicar em **Sair**. Sem essa opção marcada, a sessão termina ao fechar a aba.
 - **Esqueci a senha:** na tela de entrada, use o código de recuperação. Se você não tiver o código, outro administrador pode definir uma nova senha para você.
 - Depois de 5 senhas erradas seguidas, o sistema espera 30 segundos antes de deixar tentar de novo.
@@ -76,6 +77,40 @@ Abra o arquivo `index.html` com dois cliques. Ele abre no navegador e já funcio
 **Sobre a segurança.** A senha nunca é guardada. O sistema guarda só um código embaralhado (hash PBKDF2), que não dá para converter de volta na senha, nem no backup. No **modo local**, o login impede que alguém use o sistema sem senha. Mas os dados ficam no navegador do computador, então quem tiver acesso técnico a ele poderia lê-los por fora do sistema. Para uma proteção de verdade, use o **modo Firebase**: nele o login é do próprio Firebase (usuários criados no console do Firebase, passo 5) e os dados ficam protegidos no servidor. No modo Firebase, as contas são criadas pelo administrador no console do Firebase.
 
 O backup inclui os usuários, com as senhas embaralhadas. **Restaurar** um backup antigo, sem usuários, mantém os usuários atuais. **Apagar todos os dados** também mantém os usuários.
+
+## Usuários, perfis e permissões
+
+Cada usuário tem um **perfil**, que já vem com as permissões marcadas:
+
+| Perfil | O que pode fazer |
+|---|---|
+| **Balcão** (o principal) | Fazer vendas e vender/receber fiado. É o perfil que vem marcado ao criar um usuário. |
+| **Funcionário** | Tudo do Balcão, mais ver as vendas e o caixa do dia, dar desconto, cuidar dos clientes e dar entrada no estoque. |
+| **Gerente** | Tudo do dia a dia, inclusive relatórios, lucros, produtos e preços, gastos, cancelar e editar vendas. Não mexe em usuários nem nas configurações. |
+| **Dono** | Pode tudo, inclusive criar usuários, dar permissões e mexer nas configurações. |
+
+Em **Novo usuário** ou no botão **Permissões** de cada pessoa, escolha o perfil e, se quiser, marque ou desmarque permissões uma por uma. Aí o perfil aparece como **personalizado** (ex.: "Balcão (personalizado)"), e **Voltar ao padrão do perfil** desfaz. As permissões são:
+
+- Ver relatórios e faturamento (tela Relatório, baixar relatórios e os valores do Início)
+- Ver lucros e custos (lucro, margem e valor de custo, em qualquer tela e nos relatórios baixados)
+- Ver o histórico de vendas · Cancelar e editar vendas · Ver o caixa do dia
+- Dar desconto e mudar o valor no carrinho · Vender fiado e receber do fiado
+- Cadastrar e editar clientes · Cadastrar e editar produtos e preços · Dar entrada no estoque
+- Ver e lançar gastos · Criar usuários e dar permissões · Mexer nas configurações (nome e logo, backup, apagar dados)
+
+Todos podem fazer vendas à vista e ver o Início. O que a pessoa não pode usar some do menu e das telas. Quem não vê o faturamento tem no Início um painel com atalhos (Nova venda, Fiado...). As mudanças valem na hora, até para quem já está com o sistema aberto.
+
+Contas criadas antes desta versão: quem era administrador vira **Dono**; as outras viram **Gerente** (o mesmo acesso de antes, menos usuários e configurações).
+
+**No modo Firebase:**
+
+- O dono cria o usuário em **Novo usuário** (nome, e-mail, senha de pelo menos 6 caracteres e perfil): a conta de login é criada no Firebase na hora, sem precisar abrir o console. Também dá para criar a conta no console do Firebase: quando a pessoa entrar pela primeira vez, ela aparece na lista como **Balcão** e o dono ajusta.
+- **Primeiro acesso depois desta versão:** quem entrar primeiro vira **Dono**. Para garantir que seja você, coloque o seu e-mail em `config.js` → `emailDoDono` antes de publicar (ou entre primeiro). Os outros entram como Balcão.
+- **Redefinir senha** manda um e-mail do Firebase com o link para criar uma senha nova. **Trocar minha senha** faz o mesmo para você.
+- O ✕ **desativa** a pessoa (o Firebase não deixa o sistema apagar a conta de login). Ela não entra mais e dá para **Reativar** depois.
+- Publique de novo as regras do arquivo `firestore.rules` (passo 3 do Firebase): elas impedem que alguém aumente as próprias permissões ou mude as dos outros sem ter a permissão de usuários, e bloqueiam quem foi desativado.
+
+> O que cada perfil vê nas telas é controlado pelo próprio sistema. Com conhecimento técnico, alguém logado poderia ler os dados por fora das telas (isso vale para qualquer sistema que roda só no navegador). As regras do Firebase protegem os usuários, as permissões e as configurações.
 
 ---
 
@@ -125,7 +160,7 @@ Os dados ficam online, no Firebase (serviço do Google), e aparecem em qualquer 
 2. No menu **Criação → Firestore Database**, clique em **Criar banco de dados**. Escolha o local `southamerica-east1 (São Paulo)` e o **modo de produção**.
 3. Ainda no Firestore, abra a aba **Regras**, apague o que estiver lá, cole o conteúdo do arquivo `firestore.rules` e clique em **Publicar**. Isso garante que só quem fez login consegue ver os dados.
 4. No menu **Criação → Authentication**, clique em **Vamos começar**, escolha **E-mail/senha**, ative e salve.
-5. Na aba **Users** do Authentication, clique em **Adicionar usuário** e crie um e-mail e senha para cada pessoa que vai usar o sistema.
+5. Na aba **Users** do Authentication, clique em **Adicionar usuário** e crie o **seu** e-mail e senha (o primeiro a entrar vira Dono). As outras pessoas você cria depois, dentro do sistema, em **Configurações → Usuários e permissões**.
 6. Clique na engrenagem ⚙ → **Configurações do projeto**. Em **Seus apps**, clique no ícone **Web** (`</>`), dê um nome e registre. Copie os valores do `firebaseConfig` que aparecerem.
 7. Cole esses valores no `config.js` e troque o armazenamento:
 

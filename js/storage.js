@@ -205,6 +205,7 @@ async function createFirebaseDb(config){
     fdb = fs.getFirestore(app);
   }
   const auth = fbAuth.getAuth(app);
+  let secondApp = null;
 
   function convert(patch){
     const out = {};
@@ -262,6 +263,13 @@ async function createFirebaseDb(config){
       };
     },
 
+    // Grava vários documentos de uma vez (tudo ou nada)
+    async setMany(list){
+      const b = fs.writeBatch(fdb);
+      list.forEach(x => b.set(fs.doc(fdb, x.col, x.id), convert(x.data)));
+      await settle(b.commit());
+    },
+
     async exportAll(){
       const out = {};
       for (const c of COLLECTIONS) {
@@ -294,7 +302,18 @@ async function createFirebaseDb(config){
       onChange: cb => fbAuth.onAuthStateChanged(auth, cb),
       signIn: (email, senha) => fbAuth.signInWithEmailAndPassword(auth, email, senha),
       signOut: () => fbAuth.signOut(auth),
-      user: () => auth.currentUser
+      user: () => auth.currentUser,
+      // Cria a conta de login de outra pessoa sem sair da sua: usa uma segunda instância do Firebase
+      async createAccount(email, senha){
+        if (!secondApp) secondApp = fbApp.initializeApp(config, 'cadastro-de-usuarios');
+        const a2 = fbAuth.getAuth(secondApp);
+        try { await fbAuth.setPersistence(a2, fbAuth.inMemoryPersistence); } catch (e) { /* segue com o padrão */ }
+        const cred = await fbAuth.createUserWithEmailAndPassword(a2, email, senha);
+        const uid = cred.user.uid;
+        await fbAuth.signOut(a2).catch(() => {});
+        return uid;
+      },
+      sendReset: email => fbAuth.sendPasswordResetEmail(auth, email)
     }
   };
 }

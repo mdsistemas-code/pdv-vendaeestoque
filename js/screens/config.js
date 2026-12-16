@@ -46,7 +46,7 @@ function renderConfig(){
 
 function renderBackupReminder(){
   const el = $('#backupReminder');
-  if (storageMode !== 'local' || offline || !isReady() || state.sales.length === 0) { el.style.display = 'none'; return; }
+  if (storageMode !== 'local' || offline || !isReady() || state.sales.length === 0 || !can('config')) { el.style.display = 'none'; return; }
   const lb = lastBackupDate();
   const days = lb ? Math.floor((Date.now() - lb.getTime()) / 86400000) : null;
   if (days !== null && days < 7) { el.style.display = 'none'; return; }
@@ -57,6 +57,7 @@ function renderBackupReminder(){
 }
 
 async function downloadBackup(){
+  if (!can('config')) { noPermission('baixar o backup'); return; }
   if (!requireDb()) return;
   try {
     const dados = await db.exportAll();
@@ -125,6 +126,7 @@ async function restoreBackup(file){
 }
 
 async function wipeAll(){
+  if (!can('config')) { noPermission('apagar os dados'); return; }
   if (!requireDb()) return;
   const ok = await confirmDialog({
     title: 'Apagar todos os dados?',
@@ -149,6 +151,7 @@ $('#btnBackup').addEventListener('click', downloadBackup);
 $('#btnBackupReminder').addEventListener('click', downloadBackup);
 $('#btnRestore').addEventListener('click', () => $('#restoreFile').click());
 $('#restoreFile').addEventListener('change', e => {
+  if (!can('config')) { e.target.value = ''; noPermission('restaurar backup'); return; }
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (f) restoreBackup(f);
@@ -162,7 +165,7 @@ function brandFormInfo(){
   return { name: $('#brandNameInput').value.trim() || ((window.APP_CONFIG || {}).nomeDaLoja || 'Depósito'), logo: safeImage(ui.brandLogo), showName: $('#brandShowName').checked };
 }
 function renderBrandPanel(){
-  const canEdit = !!(currentUser && currentUser.admin) || storageMode === 'firebase';
+  const canEdit = can('config');   // permissão "Mexer nas configurações"
   if (!ui.brandDirty) {
     const s = storeSettings();
     $('#brandNameInput').value = s.name || '';

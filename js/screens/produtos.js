@@ -182,7 +182,7 @@ function updateFormHints(){
     if (isNaN(qty) || qty < 2) { el.textContent = qtyStr ? 'Unidades: número inteiro, a partir de 2.' : ''; return; }
     const parts = [qty + ' un. no estoque'];
     if (!isNaN(unitPrice) && unitPrice > 0) parts.push('na unidade daria ' + fmt(unitPrice * qty));
-    if (!isNaN(price) && price > 0 && !isNaN(cost) && cost > 0) {
+    if (can('lucro') && !isNaN(price) && price > 0 && !isNaN(cost) && cost > 0) {
       const m = round2(price - cost * qty);
       parts.push('lucro <span class="' + (m >= 0 ? 'pos' : 'neg') + '">' + fmt(m) + '</span>');
     }
@@ -225,6 +225,7 @@ function resetProductForm(){
 }
 
 function editProduct(id){
+  if (!can('produtos')) { noPermission('editar produtos'); return; }
   const p = getProduct(id);
   if (!p) return;
   ui.editingProductId = id;
@@ -295,6 +296,7 @@ async function saveProduct(){
 }
 
 async function deleteProduct(id){
+  if (!can('produtos')) { noPermission('remover produtos'); return; }
   const p = getProduct(id);
   if (!p || !requireDb()) return;
   const ok = await confirmDialog({ title: 'Remover produto?', message: '“' + p.name + '” será removido do cadastro. As vendas já registradas continuam no histórico.', okLabel: 'Remover', danger: true });
@@ -311,6 +313,7 @@ async function deleteProduct(id){
    A mercadoria pode chegar em unidades, numa forma de venda do produto (grade, fardo...) ou numa embalagem
    avulsa ("Outra embalagem": você diz quantas unidades tem). Tudo vira unidades no estoque. */
 function openStockModal(id){
+  if (!can('estoque')) { noPermission('dar entrada no estoque'); return; }
   const p = getProduct(id);
   if (!p) return;
   const forms = productForms(p).slice().sort((a, b) => b.qty - a.qty);
@@ -332,8 +335,8 @@ function openStockModal(id){
       <label class="field-label" for="stPackQty">Quantas unidades tem cada embalagem?</label>
       <input type="text" inputmode="numeric" id="stPackQty" placeholder="Ex: 23" autocomplete="off">
     </div>
-    <label class="field-label" for="stCost" id="stCostLabel">Valor de custo por unidade (R$)</label>
-    <input type="text" inputmode="decimal" id="stCost" value="${p.costPrice ? fmtInput(p.costPrice) : ''}" placeholder="0,00" autocomplete="off">
+    <label class="field-label need-lucro" for="stCost" id="stCostLabel">Valor de custo por unidade (R$)</label>
+    <input type="text" inputmode="decimal" id="stCost" class="need-lucro" value="${p.costPrice ? fmtInput(p.costPrice) : ''}" placeholder="0,00" autocomplete="off">
     <div class="hint" id="stHint"></div>
     <div class="modal-actions">
       <button class="btn btn-outline" data-close>Cancelar</button>
@@ -426,16 +429,16 @@ function productRowHTML(p){
       <div class="lr-thumb ${safeImage(p.image) ? 'zoomable' : ''}" ${safeImage(p.image) ? 'data-pimg="' + p.id + '" title="Ver imagem"' : ''}>${productThumbHTML(p, 48)}</div>
       <div class="lr-main lr-grow">
         <div class="name">${esc(p.name)} ${tag}</div>
-        <div class="meta">Estoque <b>${esc(stockText(p))}</b>${stockBreakdown(p) ? ' = ' + (p.stock || 0) + ' un.' : ''}${p.minStock ? ' (mín. ' + esc(stockText(p, p.minStock)) + ')' : ''} — custo ${fmt(cost)} — lucro <span class="${margin >= 0 ? 'pos' : 'neg'}">${fmt(margin)}${cost > 0 ? ' (' + Math.round(margin / cost * 100) + '%)' : ''}</span></div>
+        <div class="meta">Estoque <b>${esc(stockText(p))}</b>${stockBreakdown(p) ? ' = ' + (p.stock || 0) + ' un.' : ''}${p.minStock ? ' (mín. ' + esc(stockText(p, p.minStock)) + ')' : ''}<span class="need-lucro"> — custo ${fmt(cost)} — lucro <span class="${margin >= 0 ? 'pos' : 'neg'}">${fmt(margin)}${cost > 0 ? ' (' + Math.round(margin / cost * 100) + '%)' : ''}</span></span></div>
         ${productForms(p).length ? '<div class="meta">Também vende: ' + productForms(p).map(f => esc(f.name) + ' (' + f.qty + ' un.) <b>' + fmt(f.price) + '</b>').join(' · ') + '</div>' : ''}
       </div>
       <div class="right">
         <span class="amount amber">${fmt(p.price)}</span>
         ${hasLocalPrice(p) ? '<span class="muted price-local">no local ' + fmt(p.priceLocal) + '</span>' : ''}
         <div class="row-actions">
-          <button class="btn btn-outline btn-xs" data-stock="${p.id}">Entrada</button>
-          <button class="btn btn-outline btn-xs" data-pedit="${p.id}">Editar</button>
-          <button class="icon-btn" data-pdel="${p.id}" aria-label="Remover produto">✕</button>
+          <button class="btn btn-outline btn-xs need-estoque" data-stock="${p.id}">Entrada</button>
+          <button class="btn btn-outline btn-xs need-produtos" data-pedit="${p.id}">Editar</button>
+          <button class="icon-btn need-produtos" data-pdel="${p.id}" aria-label="Remover produto">✕</button>
         </div>
       </div>
     </div>`;
@@ -450,7 +453,7 @@ function renderProdutos(){
   const stockCost = sumBy(state.products, p => (p.stock || 0) * (p.costPrice || 0));
   const stockSale = sumBy(state.products, p => (p.stock || 0) * (p.price || 0));
   $('#prodSummary').innerHTML = state.products.length
-    ? plural(state.products.length, 'produto', 'produtos') + ' — estoque vale <b>' + fmt(stockCost) + '</b> a custo, <b>' + fmt(stockSale) + '</b> a preço de venda'
+    ? plural(state.products.length, 'produto', 'produtos') + ' — estoque vale <span class="need-lucro"><b>' + fmt(stockCost) + '</b> a custo, </span><b>' + fmt(stockSale) + '</b> a preço de venda'
     : '';
 
   const wrap = $('#productList');

@@ -72,6 +72,7 @@ function exportRelatorio(){
   rows.push(['Faturamento total (com descontos)', '', '', '', '', '', '', '', csvNum(d.fat), csvNum(d.lucro)]);
   rows.push(['Vendas fiado entram no faturamento e no lucro só quando são recebidas, na data do recebimento.']);
   const label = (PERIODS.find(p => p[0] === ui.reportPeriod) || ['', 'periodo'])[1].toLowerCase().replace(/\s+/g, '-');
+  if (!can('lucro')) rows.forEach((r, i) => { if (r.length === 10) r.pop(); if (i === rows.length - 1 && r.length === 1) r[0] = r[0].replace(' e no lucro', ''); });   // sem a coluna Lucro
   saveCSV('relatorio-' + label + '-' + dayKey(new Date()) + '.csv', rows);
 }
 

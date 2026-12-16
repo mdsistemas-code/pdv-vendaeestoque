@@ -67,28 +67,41 @@
           <span id="billsNoticeText"></span>
           <button class="btn btn-outline btn-small" id="btnBillsNotice">Ver contas</button>
         </div>
+        <!-- Para quem não vê o faturamento (ex.: Balcão): atalhos do dia a dia -->
+        <div class="panel home-limited">
+          <h2 class="section-title" id="homeHello">Olá!</h2>
+          <p class="muted">Bom trabalho. Para começar uma venda, toque em Nova venda (ou aperte F2).</p>
+          <div class="home-quick">
+            <button class="btn btn-primary" data-goto="venda">＋ Nova venda</button>
+            <button class="btn btn-outline" data-goto="fiado">Fiado</button>
+            <button class="btn btn-outline" data-goto="vendas">Vendas</button>
+            <button class="btn btn-outline" data-goto="caixa">Caixa do dia</button>
+            <button class="btn btn-outline" data-goto="clientes">Clientes</button>
+          </div>
+        </div>
+
         <div class="stat-grid">
-          <div class="stat-card ok">
+          <div class="stat-card ok need-relatorio">
             <div class="label">Faturado hoje</div>
             <div class="value" id="statHoje">R$ 0,00</div>
             <div class="foot" id="statHojeSub"></div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card need-relatorio">
             <div class="label">Faturado no mês</div>
             <div class="value" id="statFaturado">R$ 0,00</div>
             <div class="foot" id="statFaturadoSub"></div>
           </div>
-          <div class="stat-card good">
+          <div class="stat-card good need-relatorio need-lucro">
             <div class="label">Lucro no mês</div>
             <div class="value" id="statLucro">R$ 0,00</div>
             <div class="foot" id="statLucroSub"></div>
           </div>
-          <div class="stat-card">
+          <div class="stat-card need-gastos">
             <div class="label">Gastos no mês</div>
             <div class="value" id="statGastos">R$ 0,00</div>
             <div class="foot" id="statGastosSub"></div>
           </div>
-          <div class="stat-card warn">
+          <div class="stat-card warn need-fiado">
             <div class="label">Fiado em aberto</div>
             <div class="value" id="statFiado">R$ 0,00</div>
             <div class="foot" id="statFiadoSub"></div>
@@ -96,7 +109,7 @@
         </div>
 
         <div class="home-grid">
-          <div class="chart-card">
+          <div class="chart-card need-relatorio">
             <div class="ct-title">Faturamento dos últimos 7 dias <span>(clique num dia para abrir o caixa)</span></div>
             <div class="chart-box">
               <div class="svg-chart" id="chartHome7"></div>
@@ -109,7 +122,7 @@
           </div>
         </div>
 
-        <div class="chart-grid home-charts">
+        <div class="chart-grid home-charts need-relatorio">
           <div class="chart-card">
             <div class="ct-title">Faturamento por produto <span>(mês atual)</span></div>
             <div class="chart-box">
@@ -126,11 +139,11 @@
           </div>
         </div>
 
-        <div class="section-head">
+        <div class="section-head need-vendas">
           <h2 class="section-title">Últimas vendas</h2>
           <button class="link-btn" data-goto="vendas">Ver todas as vendas</button>
         </div>
-        <div id="ultimasVendas"></div>
+        <div id="ultimasVendas" class="need-vendas"></div>
       </section>
 
       <!-- ================= NOVA VENDA ================= -->
@@ -158,14 +171,14 @@
               <div class="sum-line"><span>Subtotal</span><span id="cartSubtotal">R$ 0,00</span></div>
               <div class="sum-line" id="itemsDiscLine" style="display:none"><span>Descontos nos itens</span><span class="disc" id="cartItemsDiscount"></span></div>
 
-              <label class="field-label" for="cartDiscount">Desconto geral na venda (R$)</label>
-              <input type="text" inputmode="decimal" id="cartDiscount" placeholder="0,00" autocomplete="off">
+              <label class="field-label need-desconto" for="cartDiscount">Desconto geral na venda (R$)</label>
+              <input type="text" inputmode="decimal" id="cartDiscount" class="need-desconto" placeholder="0,00" autocomplete="off">
               <div class="field-error" id="discountError">O desconto geral não pode ser maior que o valor dos itens.</div>
 
               <label class="field-label">Tipo de venda</label>
               <div class="segmented" id="saleTypeSeg">
                 <button data-type="avista" class="active">À vista</button>
-                <button data-type="fiado">Fiado</button>
+                <button data-type="fiado" class="need-fiado">Fiado</button>
               </div>
 
               <div id="paymentMethodWrap">
@@ -306,8 +319,8 @@
       <!-- ================= PRODUTOS ================= -->
       <section class="screen" id="screen-produtos">
         <div class="cadastro-grid">
-          <button class="btn btn-primary btn-full m-only m-form-toggle" type="button" data-mopen="productFormPanel">＋ Novo produto</button>
-          <div class="form-panel m-collapsed" id="productFormPanel">
+          <button class="btn btn-primary btn-full m-only m-form-toggle need-produtos" type="button" data-mopen="productFormPanel">＋ Novo produto</button>
+          <div class="form-panel m-collapsed need-produtos" id="productFormPanel">
             <button class="link-btn m-only m-form-close" type="button" data-mclose="productFormPanel">Fechar</button>
             <h3 id="prodFormTitle">Novo produto</h3>
             <label class="field-label" for="prodName">Nome do produto</label>
@@ -328,8 +341,8 @@
               <input type="file" id="prodImageFile" accept="image/*" hidden>
             </div>
 
-            <label class="field-label" for="prodCost">Valor de custo (R$)</label>
-            <input type="text" inputmode="decimal" id="prodCost" placeholder="0,00" autocomplete="off">
+            <label class="field-label need-lucro" for="prodCost">Valor de custo (R$)</label>
+            <input type="text" inputmode="decimal" id="prodCost" class="need-lucro" placeholder="0,00" autocomplete="off">
             <div class="row-2">
               <div>
                 <label class="field-label" for="prodPrice">Unidade: retirada (R$)</label>
@@ -340,7 +353,7 @@
                 <input type="text" inputmode="decimal" id="prodPriceLocal" placeholder="Igual à retirada" autocomplete="off">
               </div>
             </div>
-            <div class="hint" id="marginHint"></div>
+            <div class="hint need-lucro" id="marginHint"></div>
 
             <div class="forms-box">
               <div class="field-label">Formas de venda</div>
@@ -421,13 +434,13 @@
 
         <div class="kpi-grid">
           <div class="stat-card ok"><div class="label">Faturamento</div><div class="value" id="kpiTotal">R$ 0,00</div><div class="foot" id="kpiTotalSub"></div></div>
-          <div class="stat-card good"><div class="label">Lucro bruto</div><div class="value" id="kpiLucro">R$ 0,00</div></div>
-          <div class="stat-card"><div class="label">Margem sobre vendas</div><div class="value" id="kpiMargem">0%</div></div>
+          <div class="stat-card good need-lucro"><div class="label">Lucro bruto</div><div class="value" id="kpiLucro">R$ 0,00</div></div>
+          <div class="stat-card need-lucro"><div class="label">Margem sobre vendas</div><div class="value" id="kpiMargem">0%</div></div>
           <div class="stat-card"><div class="label">Nº de vendas</div><div class="value" id="kpiCount">0</div><div class="foot" id="kpiCountSub"></div></div>
           <div class="stat-card"><div class="label">Ticket médio</div><div class="value" id="kpiAvg">R$ 0,00</div></div>
           <div class="stat-card"><div class="label">Descontos dados</div><div class="value" id="kpiDesc">R$ 0,00</div></div>
           <div class="stat-card warn"><div class="label">Gastos pagos</div><div class="value" id="kpiGastos">R$ 0,00</div></div>
-          <div class="stat-card good"><div class="label">Lucro líquido</div><div class="value" id="kpiLiquido">R$ 0,00</div></div>
+          <div class="stat-card good need-lucro"><div class="label">Lucro líquido</div><div class="value" id="kpiLiquido">R$ 0,00</div></div>
         </div>
 
         <div class="chart-grid">
@@ -457,7 +470,7 @@
         </div>
         <div class="table-wrap" id="reportTableWrap">
           <table class="data">
-            <thead><tr><th>Produto</th><th>Categoria</th><th>Retirada</th><th>No local</th><th class="num">Total (un.)</th><th class="num">Faturamento</th><th class="num">Lucro</th><th class="num">Lucro %</th></tr></thead>
+            <thead><tr><th>Produto</th><th>Categoria</th><th>Retirada</th><th>No local</th><th class="num">Total (un.)</th><th class="num">Faturamento</th><th class="num need-lucro">Lucro</th><th class="num need-lucro">Lucro %</th></tr></thead>
             <tbody id="reportBody"></tbody>
             <tfoot id="reportFoot"></tfoot>
           </table>
@@ -477,7 +490,7 @@
             <div class="value" id="gStatAberto">R$ 0,00</div>
             <div class="foot" id="gStatAbertoSub"></div>
           </div>
-          <div class="stat-card good">
+          <div class="stat-card good need-lucro need-relatorio">
             <div class="label">Lucro líquido</div>
             <div class="value" id="gStatLiquido">R$ 0,00</div>
             <div class="foot" id="gStatLiquidoSub"></div>
@@ -573,7 +586,7 @@
             </div>
           </div>
 
-          <div class="panel">
+          <div class="panel need-config">
             <h2 class="section-title">Backup</h2>
             <p>Baixe um arquivo com todos os dados: produtos, clientes, vendas, recebimentos, gastos, usuários e o nome e logo do sistema. Guarde num pendrive, no e-mail ou na nuvem.</p>
             <p class="muted" id="lastBackupInfo"></p>
@@ -605,7 +618,7 @@
               <span class="muted">Como vai ficar no menu:</span>
               <div class="brand brand-preview" id="brandPreview"></div>
             </div>
-            <p class="hint" id="brandLockNote" style="display:none">Só administradores podem mudar o nome e a logo.</p>
+            <p class="hint" id="brandLockNote" style="display:none">Só quem tem a permissão "Mexer nas configurações" pode mudar o nome e a logo.</p>
             <div class="form-actions" id="brandActions">
               <button class="btn btn-outline" id="btnBrandReset">Voltar ao padrão</button>
               <button class="btn btn-primary" id="btnBrandSave">Salvar nome e logo</button>
@@ -614,19 +627,20 @@
 
           <div class="panel" id="usersPanel">
             <div class="section-head">
-              <h2 class="section-title">Usuários e senhas</h2>
+              <h2 class="section-title">Usuários e permissões</h2>
               <button class="btn btn-primary btn-small" id="btnNewUser">＋ Novo usuário</button>
             </div>
             <p class="muted" id="usersNote"></p>
             <div class="pending-box" id="pendingUsers" style="display:none"></div>
             <div id="usersList"></div>
             <div class="my-account-actions">
+              <span class="muted" id="myAccessInfo"></span>
               <button class="btn btn-outline btn-small" id="btnMyPassword">Trocar minha senha</button>
               <button class="btn btn-outline btn-small" id="btnMyEmail">Meu e-mail</button>
             </div>
           </div>
 
-          <div class="panel danger">
+          <div class="panel danger need-config">
             <h2 class="section-title">Apagar dados</h2>
             <p>Remove todos os produtos, clientes, vendas, recebimentos e gastos. Os usuários, as senhas, o nome e a logo continuam. Útil para começar do zero depois de testar o sistema.</p>
             <button class="btn btn-danger-outline btn-small" id="btnWipe">Apagar todos os dados</button>
@@ -714,6 +728,7 @@
 <script src="js/state.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/perms.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/export.js"></script>

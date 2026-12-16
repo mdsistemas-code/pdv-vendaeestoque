@@ -22,6 +22,11 @@ window.APP_CONFIG = {
     senha: 'admin'
   },
 
+  // Modo Firebase: e-mail de quem é o dono do sistema. No primeiro acesso depois desta versão,
+  // só esse e-mail vira Dono (pode tudo, inclusive criar usuários e dar permissões);
+  // as outras pessoas entram como Balcão até o dono mudar. Em branco: o primeiro a entrar vira Dono.
+  emailDoDono: '',
+
   // Chaves do Firebase (só usadas quando armazenamento = 'firebase')
   firebase: {
     apiKey: 'AIzaSyCHGHXqy0GDuYbpkqufdxk-db3V47cQ_-M',

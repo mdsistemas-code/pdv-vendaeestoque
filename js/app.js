@@ -14,12 +14,14 @@ async function connect(){
       db = await createFirebaseDb(fb);
       db.auth.onChange(user => {
         if (user) {
-          currentUser = { id: user.uid, name: user.email, username: user.email, admin: true };
-          enterApp();
+          // Entra quando o perfil (nome e permissões) chegar: ver evaluateFirebaseProfile em auth.js
+          currentUser = { id: user.uid, name: user.email, username: null, email: user.email, admin: false, role: null, perms: {}, pendingProfile: true };
+          showAuthScreen('loading');
           subscribeAll();
         } else {
           unsubscribeAll();
           currentUser = null;
+          $('#offlineBanner').style.display = 'none';   // um aviso de acesso negado não fica na tela depois de sair
           showAuthScreen('firebase');
           setSync('offline');
           setText('syncText', 'Desconectado');
@@ -54,10 +56,11 @@ async function connect(){
 function subscribeAll(){
   unsubscribeAll();
   COLLECTIONS.forEach(name => {
-    // No Firebase o login é do próprio Firebase: a lista de usuários do sistema não é usada
-    if (name === 'users' && storageMode === 'firebase') { loaded.users = true; return; }
     const stop = db.collection(name).onSnapshot(snap => {
       state[name] = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      // No Firebase a coleção users guarda o perfil de cada conta de login (o id é o da conta);
+      // contas com senha do modo local (vindas de um backup) não valem aqui
+      if (name === 'users' && storageMode === 'firebase') state.users = state.users.filter(u => !u.hash);
       loaded[name] = true;
       if (name === 'users') evaluateAuth();
       if (isReady() && pendingWrites === 0) setSync(storageMode === 'firebase' && navigator.onLine === false ? 'pending' : 'ok');
@@ -90,6 +93,7 @@ window.addEventListener('storage-error', e => {
    ========================================================= */
 function goTo(screen){
   if (!SCREEN_TITLES[screen]) return;
+  if (currentUser && !currentUser.pendingProfile && !canScreen(screen)) { noPermission('abrir ' + SCREEN_TITLES[screen]); return; }
   currentScreen = screen;
   $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.goto === screen));
   $('#btnMore').classList.toggle('active', MORE_SCREENS.includes(screen));
@@ -108,6 +112,7 @@ function scheduleRender(){
 }
 
 function renderAll(){
+  applyPerms();
   renderBadges();
   renderInicio();
   renderVenda();
@@ -136,7 +141,7 @@ function renderBadges(){
   } else an.style.display = 'none';
   const overdue = state.expenses.filter(expenseIsOverdue).length;
   // Celular: bolinha no "Mais" quando algo lá dentro pede atenção
-  $('#moreDot').style.display = (restock || overdue || pendingAccounts) ? '' : 'none';
+  $('#moreDot').style.display = ((restock && canScreen('produtos')) || (overdue && canScreen('gastos')) || pendingAccounts) ? '' : 'none';
   $('#fiadoDot').style.display = debtors ? '' : 'none';
   setText('navGastosBadge', overdue ? String(overdue) : '');
 }
@@ -202,7 +207,7 @@ function openMoreMenu(){
     ['caixa', '▣', 'Caixa do dia', ''], ['gastos', '↧', 'Gastos', badge('navGastosBadge')],
     ['produtos', '▦', 'Produtos', badge('navStockBadge')], ['clientes', '☺', 'Clientes', ''],
     ['relatorio', '▲', 'Relatório', ''], ['config', '⚙', 'Configurações', badge('navConfigBadge')]
-  ];
+  ].filter(i => canScreen(i[0]));   // só as telas que a pessoa pode abrir
   const b = brandInfo();
   const sheet = openModal(`
     <div class="brand more-brand ${b.logo ? 'has-logo' : ''}">${brandHTML(b)}</div>

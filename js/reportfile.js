@@ -47,14 +47,14 @@ function buildReportModel(sel, detailed){
   const nFiado = fiadoVendido.length;
   const kpis = [
     { label: 'Faturamento', v: d.fat, t: 'm', sub: d.fiadoRecebido > 0 ? 'Inclui ' + fmt(d.fiadoRecebido) + ' de fiado recebido' : '' },
-    { label: 'Lucro bruto', v: round2(d.lucro), t: 'm' },
-    { label: 'Margem sobre vendas', v: d.fat > 0 ? d.lucro / d.fat : null, t: 'p' },
-    { label: 'Custo dos produtos', v: round2(d.fat - d.lucro), t: 'm' },
+    { label: 'Lucro bruto', v: round2(d.lucro), t: 'm', lucro: true },
+    { label: 'Margem sobre vendas', v: d.fat > 0 ? d.lucro / d.fat : null, t: 'p', lucro: true },
+    { label: 'Custo dos produtos', v: round2(d.fat - d.lucro), t: 'm', lucro: true },
     { label: 'Nº de vendas', v: d.fs.length, t: 'i', sub: nFiado ? 'Inclui ' + nFiado + ' no fiado' : '' },
     { label: 'Ticket médio', v: d.fs.length ? round2(sumBy(d.fs, s => s.total) / d.fs.length) : 0, t: 'm' },
     { label: 'Descontos dados', v: d.descontos, t: 'm' },
     { label: 'Gastos pagos', v: gastos, t: 'm' },
-    { label: 'Lucro líquido', v: round2(d.lucro - gastos), t: 'm' },
+    { label: 'Lucro líquido', v: round2(d.lucro - gastos), t: 'm', lucro: true },
     { label: 'Vendido no fiado', v: sumBy(fiadoVendido, s => s.total), t: 'm', sub: 'Conta no faturamento ao receber' },
     { label: 'Fiado recebido', v: d.fiadoRecebido, t: 'm' },
     { label: 'Fiado em aberto (hoje)', v: totalFiadoAberto(), t: 'm' }
@@ -96,7 +96,7 @@ function buildReportModel(sel, detailed){
   const catTot = sumBy(Object.values(cats), c => c.v);
   sections.push({
     title: 'Por categoria', sheet: 'Resumo',
-    cols: [{ h: 'Categoria', t: 't', w: 2.4, xw: 24 }, { h: 'Unidades', t: 'q', w: 1.1, xw: 13 }, { h: 'Faturamento', t: 'm', w: 1.4, xw: 15 }, { h: 'Lucro', t: 'm', w: 1.4, xw: 15 }, { h: '% do total', t: 'p', w: 1.1, xw: 13 }],
+    cols: [{ h: 'Categoria', t: 't', w: 2.4, xw: 24 }, { h: 'Unidades', t: 'q', w: 1.1, xw: 13 }, { h: 'Faturamento', t: 'm', w: 1.4, xw: 15 }, { h: 'Lucro', t: 'm', w: 1.4, xw: 15, lucro: true }, { h: '% do total', t: 'p', w: 1.1, xw: 13 }],
     rows: Object.keys(cats).sort((a, b) => cats[b].v - cats[a].v).map(k => [k, cats[k].u, round2(cats[k].v), round2(cats[k].l), catTot > 0 ? cats[k].v / catTot : null])
   });
 
@@ -119,7 +119,7 @@ function buildReportModel(sel, detailed){
   sections.push({
     title: byMonth ? 'Por mês' : 'Por dia', sheet: byMonth ? 'Por mês' : 'Por dia',
     cols: [{ h: byMonth ? 'Mês' : 'Dia', t: byMonth ? 't' : 'd', w: 1.5, xw: 16 }, { h: 'Vendas', t: 'i', w: 0.9, xw: 9 }, { h: 'Fiado recebido', t: 'm', w: 1.3, xw: 15 },
-           { h: 'Faturamento', t: 'm', w: 1.3, xw: 15 }, { h: 'Lucro bruto', t: 'm', w: 1.3, xw: 15 }, { h: 'Gastos pagos', t: 'm', w: 1.3, xw: 15 }, { h: 'Lucro líquido', t: 'm', w: 1.3, xw: 15 }],
+           { h: 'Faturamento', t: 'm', w: 1.3, xw: 15 }, { h: 'Lucro bruto', t: 'm', w: 1.3, xw: 15, lucro: true }, { h: 'Gastos pagos', t: 'm', w: 1.3, xw: 15 }, { h: 'Lucro líquido', t: 'm', w: 1.3, xw: 15, lucro: true }],
     rows: dayKeys.map(k => { const x = days[k]; return [byMonth ? monthName(k) : keyToDate(k).toISOString(), x.vendas, round2(x.rec), round2(x.fat), round2(x.luc), round2(x.gas), round2(x.luc - x.gas)]; }),
     foot: dayKeys.length > 1 ? ['Total', d.fs.length, d.fiadoRecebido, d.fat, round2(d.lucro), gastos, round2(d.lucro - gastos)] : null,
     note: 'Vendas = vendas feitas no dia (à vista e fiado). O faturamento conta o fiado quando ele é recebido.'
@@ -140,8 +140,8 @@ function buildReportModel(sel, detailed){
     { h: 'No local', t: 'm', w: 1.15, xw: 14 },
     { h: 'Total (un.)', t: 'q', w: 0.8, xw: 11 },
     { h: 'Faturamento', t: 'm', w: 1.25, xw: 15 },
-    { h: 'Lucro', t: 'm', w: 1.15, xw: 14 },
-    { h: 'Lucro %', t: 'p', w: 0.75, xw: 10, pdf: detailed }
+    { h: 'Lucro', t: 'm', w: 1.15, xw: 14, lucro: true },
+    { h: 'Lucro %', t: 'p', w: 0.75, xw: 10, pdf: detailed, lucro: true }
   ];
   sections.push({
     title: detailed ? 'Desempenho por produto' : 'Os 10 produtos mais vendidos', sheet: 'Produtos', pageBreak: detailed,
@@ -183,7 +183,7 @@ function buildReportModel(sel, detailed){
       title: 'Itens vendidos', sheet: 'Itens vendidos', pdf: false,
       cols: [{ h: 'Venda', t: 't', xw: 8 }, { h: 'Data', t: 'd', xw: 11 }, { h: 'Produto', t: 't', xw: 28 }, { h: 'Forma de venda', t: 't', xw: 18 },
              { h: 'Consumo', t: 't', xw: 11 }, { h: 'Qtd', t: 'q', xw: 7 }, { h: 'Unidades', t: 'q', xw: 10 }, { h: 'Preço', t: 'm', xw: 12 },
-             { h: 'Desconto', t: 'm', xw: 12 }, { h: 'Total', t: 'm', xw: 12 }, { h: 'Custo', t: 'm', xw: 12 }, { h: 'Lucro', t: 'm', xw: 12 },
+             { h: 'Desconto', t: 'm', xw: 12 }, { h: 'Total', t: 'm', xw: 12 }, { h: 'Custo', t: 'm', xw: 12, lucro: true }, { h: 'Lucro', t: 'm', xw: 12, lucro: true },
              { h: 'Valor normal (se alterado)', t: 'm', xw: 16 }],
       rows: itemRows,
       note: 'Lucro dos itens antes do desconto geral da venda.'
@@ -223,14 +223,26 @@ function buildReportModel(sel, detailed){
     });
   }
 
+  // Sem a permissão "Ver lucros e custos": tira os indicadores e as colunas de lucro e custo
+  let kpiList = kpis;
+  if (!can('lucro')) {
+    kpiList = kpis.filter(k => !k.lucro);
+    sections.forEach(sec => {
+      const keep = sec.cols.map(c => !c.lucro);
+      sec.cols = sec.cols.filter((c, i) => keep[i]);
+      sec.rows = sec.rows.map(r => r.filter((v, i) => keep[i]));
+      if (sec.foot) sec.foot = sec.foot.filter((v, i) => keep[i]);
+      if (sec.note) sec.note = sec.note.replace(/Lucro % = lucro sobre o custo\. ?/, '').replace('Lucro dos itens antes do desconto geral da venda.', '');
+    });
+  }
   return {
     store: brand.name,
     title: detailed ? 'Relatório completo' : 'Relatório resumido',
     period: per.label,
     slug: per.slug,
     generated: 'Gerado em ' + fmtDate(new Date().toISOString()) + ' às ' + fmtTime(new Date().toISOString()) + (typeof sellerInfo === 'function' && sellerInfo().name ? ' por ' + sellerInfo().name : ''),
-    note: 'Vendas fiado entram no faturamento e no lucro só quando são recebidas, na data do recebimento.',
-    kpis, sections, detailed
+    note: can('lucro') ? 'Vendas fiado entram no faturamento e no lucro só quando são recebidas, na data do recebimento.' : 'Vendas fiado entram no faturamento só quando são recebidas, na data do recebimento.',
+    kpis: kpiList, sections, detailed
   };
 }
 

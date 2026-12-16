@@ -6,7 +6,7 @@
    (admin / admin); ao usá-lo, a pessoa cria o próprio usuário e senha e recebe um código de recuperação. */
 
 const SESSION_KEY = DB_NAME + ':sessao';
-let currentUser = null;            // { id, name, username, admin }
+let currentUser = null;            // { id, name, username, email, admin, role, perms } (ver perms.js)
 let authScreen = 'loading';        // 'loading' | 'login' | 'newpass' | 'firebase' | null (dentro do sistema)
 
 /* ---------- Acesso inicial ----------
@@ -164,10 +164,15 @@ function writeSession(userId, remember){
 function clearSession(){
   try { sessionStorage.removeItem(SESSION_KEY); localStorage.removeItem(SESSION_KEY); } catch (e) { /* nada a limpar */ }
 }
-// Contas "pendente" vieram da antiga opção "Criar nova conta": só entram depois que um administrador aprovar
-function isActiveUser(u){ return u.status !== 'pendente'; }
-function activeAdminsCount(){ return state.users.filter(u => u.admin && isActiveUser(u)).length; }
-function userView(u){ return { id: u.id, name: u.name || loginLabel(u), username: u.username || null, email: u.email || null, admin: !!u.admin }; }
+// Contas "pendente" vieram da antiga opção "Criar nova conta": só entram depois que um administrador aprovar.
+// "inativo": acesso desativado (no modo Firebase a conta de login não pode ser apagada pelo sistema).
+function isActiveUser(u){ return u.status !== 'pendente' && u.status !== 'inativo'; }
+// Quantas pessoas podem gerenciar usuários (precisa sobrar pelo menos uma)
+function activeAdminsCount(){ return state.users.filter(u => managesUsers(u) && isActiveUser(u)).length; }
+function userView(u){
+  const perms = userPermsOf(u);
+  return { id: u.id, name: u.name || loginLabel(u), username: u.username || null, email: u.email || null, admin: !!perms.usuarios, role: userRoleOf(u), perms };
+}
 function sellerInfo(){ return currentUser ? { id: currentUser.id, name: currentUser.name } : { id: null, name: '' }; }
 
 /* ---------- Tela de entrada ---------- */
@@ -262,6 +267,7 @@ function cleanupDefaultAdmin(){
 
 // Decide o que mostrar sempre que a lista de usuários muda (modo local e demonstração)
 function evaluateAuth(){
+  if (storageMode === 'firebase') { evaluateFirebaseProfile(); return; }
   if (!usesAppLogin() || !loaded.users || finishingNewpass) return;
   cleanupDefaultAdmin();
   const active = state.users.filter(isActiveUser);
@@ -355,14 +361,14 @@ async function submitLogin(e){
       const now = new Date().toISOString();
       // A conta nova é criada à parte e o acesso inicial é apagado: ele deixa de funcionar
       const data = Object.assign({
-        name, username: idr.username || null, email: idr.email || null, admin: true,
+        name, username: idr.username || null, email: idr.email || null, admin: true, role: 'dono', perms: roleDefaults('dono'),
         createdAt: now, lastLoginAt: now, recovery: await makeSecret(normalizeCode(code))
       }, await makeSecret(pass));
       const ref = await withSave(() => db.collection('users').add(data));
       await db.collection('users').doc(u.id).delete().catch(() => {});
       freshUserId = ref.id;
       writeSession(ref.id, pendingRemember);
-      currentUser = Object.assign({ id: ref.id, name, admin: true }, idr);
+      currentUser = userView(Object.assign({ id: ref.id, name, admin: true, role: 'dono' }, idr));
       pendingUserId = null;
       $('#setupName').value = ''; $('#setupPass2').value = '';
       finishingNewpass = false;
@@ -464,20 +470,69 @@ function openRecovery(){
   });
 }
 
-/* ---------- Usuários (Configurações) ---------- */
+/* ---------- Modo Firebase: perfil de quem entrou ----------
+   O login é o do Firebase, e o perfil (nome, perfil e permissões) fica na coleção "users", com o id da conta.
+   Quem entra sem perfil ganha um: o primeiro a entrar vira Dono (ou só o e-mail de config.js → emailDoDono);
+   os outros entram como Balcão, o perfil principal, até o dono mudar. */
+let fbProfileBusy = false;
+async function evaluateFirebaseProfile(){
+  if (storageMode !== 'firebase' || !db || !db.auth || !loaded.users) return;
+  const user = db.auth.user();
+  if (!user) return;
+  const prof = state.users.find(u => u.id === user.uid);
+  const now = new Date().toISOString();
+  if (prof) {
+    if (prof.status === 'inativo') { logout('Seu acesso foi desativado. Fale com o dono do sistema.'); return; }
+    const first = !currentUser || currentUser.pendingProfile;
+    currentUser = Object.assign(userView(prof), { email: user.email });
+    if (first) {
+      enterApp();
+      toast('Olá, ' + currentUser.name + '!');
+      db.collection('users').doc(user.uid).update({ lastLoginAt: now }).catch(() => {});
+    } else renderUserChip();
+    return;
+  }
+  if (fbProfileBusy) return;
+  fbProfileBusy = true;
+  const base = { name: String(user.email || 'Usuário').split('@')[0], email: user.email || null, status: 'ativo', createdAt: now, lastLoginAt: now };
+  const profileFor = role => Object.assign({}, base, { role, perms: roleDefaults(role), admin: role === 'dono' });
+  try {
+    const hasOwner = state.users.some(u => managesUsers(u) && isActiveUser(u));
+    const cfgOwner = normalizeUsername((window.APP_CONFIG || {}).emailDoDono || '');
+    const becomeOwner = !hasOwner && (!cfgOwner || cfgOwner === normalizeUsername(user.email));
+    if (becomeOwner) {
+      try {
+        // meta/dono marca que o sistema já tem dono: as regras do Firebase só deixam isso acontecer uma vez
+        await db.setMany([{ col: 'meta', id: 'dono', data: { uid: user.uid, email: user.email || null, at: now } }, { col: 'users', id: user.uid, data: profileFor('dono') }]);
+        return;
+      } catch (e) { console.warn('Não deu para criar o perfil de dono; entra como Balcão.', e); }
+    }
+    await db.collection('users').doc(user.uid).set(profileFor('balcao'));
+  } catch (e) {
+    console.error(e);
+    toast(errMsg(e, 'Não foi possível preparar o seu perfil. Confira a internet e as regras do Firebase.'), 'error');
+  } finally { fbProfileBusy = false; }
+}
+
+/* ---------- Usuários e permissões (Configurações) ---------- */
+function fbMode(){ return storageMode === 'firebase' && db && db.auth; }
 function renderUsersPanel(){
   const panel = $('#usersPanel');
-  panel.style.display = usesAppLogin() ? '' : 'none';
-  if (!usesAppLogin()) return;
-  const admin = !!(currentUser && currentUser.admin);
+  const show = usesAppLogin() || !!fbMode();
+  panel.style.display = show ? '' : 'none';
+  if (!show) return;
+  const admin = can('usuarios');
+  const fb = !!fbMode();
   $('#btnNewUser').style.display = admin ? '' : 'none';
   setText('usersNote', admin
-    ? 'Para cadastrar uma pessoa, use Novo usuário. Cada pessoa entra com o próprio usuário ou e-mail e a senha, e as vendas registram quem atendeu.'
-    : 'Só administradores criam, aprovam e removem usuários. Você pode trocar a sua senha e o seu e-mail.');
+    ? 'Cada pessoa entra com o próprio ' + (fb ? 'e-mail' : 'usuário ou e-mail') + ' e senha, e as vendas registram quem atendeu. O perfil define o que ela pode fazer: Balcão (o principal), Funcionário, Gerente ou Dono. Em Permissões dá para liberar ou tirar cada coisa.'
+    : 'Só quem tem a permissão "Criar usuários e dar permissões" mexe nos usuários. Você pode trocar a sua senha' + (fb ? '.' : ' e o seu e-mail.'));
   const me = currentUser && state.users.find(u => u.id === currentUser.id);
+  $('#btnMyEmail').style.display = fb ? 'none' : '';
   setText('btnMyEmail', me && me.email ? 'Trocar meu e-mail' : 'Cadastrar meu e-mail');
+  setText('myAccessInfo', currentUser ? 'Você: ' + (me ? roleLabelOf(me) : (ROLES[currentUser.role] || {}).label || '') : '');
 
-  const pending = state.users.filter(u => !isActiveUser(u)).sort((x, y) => String(x.requestedAt || '').localeCompare(String(y.requestedAt || '')));
+  const pending = state.users.filter(u => u.status === 'pendente').sort((x, y) => String(x.requestedAt || '').localeCompare(String(y.requestedAt || '')));
   const pendBox = $('#pendingUsers');
   pendBox.style.display = admin && pending.length ? '' : 'none';
   pendBox.innerHTML = admin && pending.length ? `
@@ -494,22 +549,30 @@ function renderUsersPanel(){
         </div>
       </div>`).join('')}` : '';
 
-  const admins = activeAdminsCount();
-  $('#usersList').innerHTML = state.users.filter(isActiveUser).sort(byName).map(u => {
-    const me = currentUser && u.id === currentUser.id;
-    const lastAdmin = u.admin && admins <= 1;
-    const canRemove = admin && !me && !lastAdmin;
+  const managers = activeAdminsCount();
+  const rank = u => ROLE_ORDER.length - ROLE_ORDER.indexOf(userRoleOf(u));
+  const list = state.users.filter(u => u.status !== 'pendente' && u.id !== DEFAULT_ADMIN_ID)
+    .sort((a, b) => (a.status === 'inativo') - (b.status === 'inativo') || rank(a) - rank(b) || byName(a, b));
+  $('#usersList').innerHTML = list.map(u => {
+    const isMe = currentUser && u.id === currentUser.id;
+    const off = u.status === 'inativo';
+    const lastManager = managesUsers(u) && managers <= 1;
+    const role = userRoleOf(u);
+    const perms = userPermsOf(u);
+    const extras = PERM_LIST.filter(([k]) => perms[k]).map(([, l]) => l);
     return `
-      <div class="list-row">
+      <div class="list-row user-row${off ? ' is-off' : ''}">
         <div class="lr-main">
-          <div class="name">${esc(u.name || loginLabel(u))} ${u.admin ? '<span class="tag neutral">Administrador</span>' : ''} ${me ? '<span class="tag ok">Você</span>' : ''}</div>
-          <div class="meta">${loginIdsHTML(u)}${u.lastLoginAt ? ' — último acesso ' + fmtDate(u.lastLoginAt) + ' às ' + fmtTime(u.lastLoginAt) : ''}${u.approvedBy ? ' — aprovado por ' + esc(u.approvedBy) : ''}</div>
+          <div class="name">${esc(u.name || loginLabel(u))} <span class="tag role-tag role-${role}">${esc(roleLabelOf(u))}</span>${isMe ? ' <span class="tag ok">Você</span>' : ''}${off ? ' <span class="tag neutral">Desativado</span>' : ''}</div>
+          <div class="meta">${loginIdsHTML(u)}${u.lastLoginAt ? ' — último acesso ' + fmtDate(u.lastLoginAt) + ' às ' + fmtTime(u.lastLoginAt) : ''}</div>
+          <div class="meta perm-summary">${role === 'dono' && !isCustomPerms(u) ? 'Pode tudo.' : 'Vende' + (extras.length ? ' · ' + esc(extras.join(' · ')) : ' (só vendas)') }</div>
         </div>
         <div class="row-actions">
-          ${admin && !me && !lastAdmin ? `<button class="btn btn-outline btn-xs" data-uadmin="${u.id}">${u.admin ? 'Tirar administrador' : 'Tornar administrador'}</button>` : ''}
-          ${admin && !me ? `<button class="btn btn-outline btn-xs" data-uemail="${u.id}">E-mail</button>` : ''}
-          ${admin && !me ? `<button class="btn btn-outline btn-xs" data-ureset="${u.id}">Nova senha</button>` : ''}
-          ${canRemove ? `<button class="icon-btn" data-udel="${u.id}" aria-label="Remover usuário">✕</button>` : ''}
+          ${admin && !off ? `<button class="btn btn-outline btn-xs" data-uperms="${u.id}">Permissões</button>` : ''}
+          ${admin && !isMe && !off && !fb ? `<button class="btn btn-outline btn-xs" data-uemail="${u.id}">E-mail</button>` : ''}
+          ${admin && !isMe && !off ? `<button class="btn btn-outline btn-xs" data-ureset="${u.id}">${fb ? 'Redefinir senha' : 'Nova senha'}</button>` : ''}
+          ${admin && off ? `<button class="btn btn-outline btn-xs" data-ureactivate="${u.id}">Reativar</button>` : ''}
+          ${admin && !isMe && !lastManager && !off ? `<button class="icon-btn" data-udel="${u.id}" aria-label="${fb ? 'Desativar' : 'Remover'} usuário" title="${fb ? 'Desativar' : 'Remover'}">✕</button>` : ''}
         </div>
       </div>`;
   }).join('');
@@ -519,8 +582,8 @@ async function approveUser(id){
   const u = state.users.find(x => x.id === id);
   if (!u || !requireDb()) return;
   try {
-    await withSave(() => db.collection('users').doc(id).update({ status: 'ativo', approvedAt: new Date().toISOString(), approvedBy: currentUser ? currentUser.name : '' }));
-    toast('Conta de ' + (u.name || loginLabel(u)) + ' aprovada. Já pode entrar.');
+    await withSave(() => db.collection('users').doc(id).update({ status: 'ativo', approvedAt: new Date().toISOString(), approvedBy: currentUser ? currentUser.name : '', role: userRoleOf(u) === 'dono' ? 'dono' : 'balcao', perms: roleDefaults(userRoleOf(u) === 'dono' ? 'dono' : 'balcao') }));
+    toast('Conta de ' + (u.name || loginLabel(u)) + ' aprovada como Balcão. Já pode entrar.');
   } catch (e) { toast(errMsg(e, 'Não foi possível aprovar a conta.'), 'error'); }
 }
 
@@ -533,64 +596,120 @@ async function rejectUser(id){
   catch (e) { toast(errMsg(e, 'Não foi possível recusar a conta.'), 'error'); }
 }
 
-async function toggleAdmin(id){
-  const u = state.users.find(x => x.id === id);
-  if (!u || !requireDb()) return;
-  const makeAdmin = !u.admin;
-  if (!makeAdmin && activeAdminsCount() <= 1) { toast('Precisa existir pelo menos um administrador.', 'error'); return; }
-  const who = u.name || loginLabel(u);
-  const ok = await confirmDialog({
-    title: makeAdmin ? 'Tornar administrador?' : 'Tirar administrador?',
-    message: makeAdmin ? who + ' vai poder criar, aprovar e remover usuários e definir senhas.' : who + ' deixa de gerenciar usuários.',
-    okLabel: makeAdmin ? 'Tornar administrador' : 'Tirar administrador'
-  });
-  if (!ok) return;
-  try {
-    const patch = { admin: makeAdmin };
-    let code = null;
-    if (makeAdmin && !u.recovery) { code = newRecoveryCode(); patch.recovery = await makeSecret(normalizeCode(code)); }
-    await withSave(() => db.collection('users').doc(id).update(patch));
-    toast(makeAdmin ? who + ' agora é administrador.' : who + ' não é mais administrador.');
-    if (code) showRecoveryCode(code, who);
-  } catch (e) { toast(errMsg(e, 'Não foi possível alterar o usuário.'), 'error'); }
+// Escolha do perfil e das permissões (na criação e na edição do usuário)
+function permsEditorHTML(){
+  return `
+    <label class="field-label">Perfil</label>
+    <div class="role-grid" id="peRoles">${ROLE_ORDER.map(r => `
+      <button type="button" class="role-opt" data-role="${r}">
+        <b>${esc(ROLES[r].label)}${r === 'balcao' ? ' <span class="tag neutral">principal</span>' : ''}</b>
+        <span>${esc(ROLES[r].desc)}</span>
+      </button>`).join('')}
+    </div>
+    <div class="label-row perm-head">
+      <label class="field-label">Permissões <span class="muted" id="peCustom"></span></label>
+      <button type="button" class="link-btn" id="peReset" hidden>Voltar ao padrão do perfil</button>
+    </div>
+    <div class="perm-list" id="pePerms">${PERM_LIST.map(([k, l, h]) => `
+      <label class="perm-item"><input type="checkbox" data-perm="${k}"><span><b>${esc(l)}</b>${h ? '<small>' + esc(h) + '</small>' : ''}</span></label>`).join('')}
+    </div>
+    <p class="hint">Todos podem fazer vendas (à vista) e ver o Início. O que não estiver marcado fica escondido para a pessoa.</p>`;
 }
+function bindPermsEditor(sheet, st, opts){
+  opts = opts || {};
+  const sync = () => {
+    $$('#peRoles .role-opt', sheet).forEach(b => { const on = b.dataset.role === st.role; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+    $$('#pePerms [data-perm]', sheet).forEach(c => {
+      c.checked = !!st.perms[c.dataset.perm];
+      // quem está editando a si mesmo e é o último que gerencia usuários não pode tirar essa permissão
+      c.disabled = !!(opts.lockUsuarios && c.dataset.perm === 'usuarios');
+    });
+    const custom = !samePerms(st.perms, roleDefaults(st.role));
+    setTextIn(sheet, '#peCustom', custom ? '(personalizado)' : '');
+    $('#peReset', sheet).hidden = !custom;
+  };
+  $('#peRoles', sheet).addEventListener('click', e => {
+    const b = e.target.closest('[data-role]');
+    if (!b) return;
+    st.role = b.dataset.role;
+    st.perms = roleDefaults(st.role);
+    if (opts.lockUsuarios) st.perms.usuarios = true;
+    sync();
+  });
+  $('#pePerms', sheet).addEventListener('change', e => {
+    const c = e.target.closest('[data-perm]');
+    if (c) { st.perms[c.dataset.perm] = c.checked; sync(); }
+  });
+  $('#peReset', sheet).addEventListener('click', () => { st.perms = roleDefaults(st.role); if (opts.lockUsuarios) st.perms.usuarios = true; sync(); });
+  sync();
+}
+function setTextIn(root, sel, t){ const el = $(sel, root); if (el) el.textContent = t; }
 
 function openNewUser(){
+  if (!can('usuarios')) { noPermission('criar usuários'); return; }
+  const fb = !!fbMode();
+  const st = { role: 'balcao', perms: roleDefaults('balcao') };
   const sheet = openModal(`
     <h3>Novo usuário</h3>
-    <div class="sub">A pessoa vai entrar com este usuário (ou e-mail) e senha.</div>
+    <div class="sub">A pessoa vai entrar com ${fb ? 'este e-mail' : 'este usuário (ou e-mail)'} e a senha. Depois você pode mudar o perfil e as permissões.</div>
     <label class="field-label" for="nuName">Nome</label>
     <input type="text" id="nuName" placeholder="Ex: Maria" autocomplete="off">
-    <label class="field-label" for="nuUser">Usuário ou e-mail (para entrar)</label>
-    <input type="text" id="nuUser" inputmode="email" placeholder="Ex: maria ou maria@gmail.com" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <label class="field-label" for="nuUser">${fb ? 'E-mail (para entrar)' : 'Usuário ou e-mail (para entrar)'}</label>
+    <input type="${fb ? 'email' : 'text'}" id="nuUser" inputmode="email" placeholder="${fb ? 'maria@gmail.com' : 'Ex: maria ou maria@gmail.com'}" autocomplete="off" autocapitalize="none" spellcheck="false">
     <div class="row-2">
       <div><label class="field-label" for="nuPass">Senha</label><input type="password" id="nuPass" autocomplete="new-password"></div>
       <div><label class="field-label" for="nuPass2">Repita a senha</label><input type="password" id="nuPass2" autocomplete="new-password"></div>
     </div>
-    <label class="check" style="margin-top:14px"><input type="checkbox" id="nuAdmin"> Administrador (pode criar e remover usuários)</label>
+    ${fb ? '<p class="hint">No Firebase a senha precisa ter pelo menos 6 caracteres.</p>' : ''}
+    ${permsEditorHTML()}
     <div class="modal-actions">
       <button class="btn btn-outline" data-close>Cancelar</button>
       <button class="btn btn-primary" data-primary id="nuOk">Criar usuário</button>
     </div>`);
+  bindPermsEditor(sheet, st);
   $('#nuOk', sheet).addEventListener('click', async ev => {
     if (!requireDb()) return;
     const name = $('#nuName', sheet).value.trim();
-    const idr = parseLoginId($('#nuUser', sheet).value);
     const p1 = $('#nuPass', sheet).value, p2 = $('#nuPass2', sheet).value;
-    const admin = $('#nuAdmin', sheet).checked;
     if (!name) { toast('Digite o nome.', 'error'); return; }
+    const role = st.role, perms = Object.assign({}, st.perms);
+    const now = new Date().toISOString();
+    if (fb) {
+      const email = normalizeUsername($('#nuUser', sheet).value);
+      if (!isValidEmail(email)) { toast('Digite um e-mail válido, como maria@gmail.com.', 'error'); return; }
+      if (state.users.some(u => normalizeUsername(u.email) === email)) { toast('Já existe um usuário com esse e-mail.', 'error'); return; }
+      if (p1.length < 6) { toast('No Firebase a senha precisa ter pelo menos 6 caracteres.', 'error'); return; }
+      if (p1 !== p2) { toast('As senhas não conferem.', 'error'); return; }
+      ev.target.disabled = true; ev.target.textContent = 'Criando…';
+      try {
+        const uid = await db.auth.createAccount(email, p1);
+        await withSave(() => db.collection('users').doc(uid).set({ name, email, role, perms, admin: !!perms.usuarios, status: 'ativo', createdAt: now, createdBy: currentUser ? currentUser.name : '' }));
+        closeModal();
+        toast('Usuário ' + email + ' criado como ' + ROLES[role].label + '.');
+      } catch (ex) {
+        ev.target.disabled = false; ev.target.textContent = 'Criar usuário';
+        const code = ex && ex.code || '';
+        toast(code === 'auth/email-already-in-use'
+          ? 'Esse e-mail já tem conta no Firebase. Peça para a pessoa entrar uma vez: ela aparece aqui como Balcão e você ajusta as permissões.'
+          : code === 'auth/operation-not-allowed' ? 'Ative o login por e-mail e senha no Firebase (Authentication → Sign-in method).'
+          : code === 'auth/weak-password' ? 'Senha fraca: use pelo menos 6 caracteres.'
+          : errMsg(ex, 'Não foi possível criar o usuário.'), 'error');
+      }
+      return;
+    }
+    const idr = parseLoginId($('#nuUser', sheet).value);
     if (idr.error) { toast(idr.error, 'error'); return; }
     if (loginIdTaken(idr)) { toast(idr.email ? 'Já existe uma conta com esse e-mail.' : 'Já existe alguém com esse usuário.', 'error'); return; }
     if (p1.length < 4) { toast('A senha precisa ter pelo menos 4 caracteres.', 'error'); return; }
     if (p1 !== p2) { toast('As senhas não conferem.', 'error'); return; }
     ev.target.disabled = true;
     try {
-      const data = Object.assign({ name, admin, createdAt: new Date().toISOString() }, idr, await makeSecret(p1));
+      const data = Object.assign({ name, admin: !!perms.usuarios, role, perms, createdAt: now }, idr, await makeSecret(p1));
       let code = null;
-      if (admin) { code = newRecoveryCode(); data.recovery = await makeSecret(normalizeCode(code)); }
+      if (perms.usuarios) { code = newRecoveryCode(); data.recovery = await makeSecret(normalizeCode(code)); }
       await withSave(() => db.collection('users').add(data));
       closeModal();
-      toast('Conta ' + (idr.username || idr.email) + ' criada.');
+      toast('Conta ' + (idr.username || idr.email) + ' criada como ' + ROLES[role].label + '.');
       if (code) showRecoveryCode(code, name);
     } catch (ex) {
       ev.target.disabled = false;
@@ -599,10 +718,61 @@ function openNewUser(){
   });
 }
 
+// Editar nome, perfil e permissões de um usuário
+function openUserPerms(id){
+  if (!can('usuarios')) { noPermission('mudar permissões'); return; }
+  const u = state.users.find(x => x.id === id);
+  if (!u) return;
+  const isMe = currentUser && u.id === currentUser.id;
+  const lastManager = managesUsers(u) && activeAdminsCount() <= 1;
+  const st = { role: userRoleOf(u), perms: userPermsOf(u) };
+  const sheet = openModal(`
+    <h3>Permissões de ${esc(u.name || loginLabel(u))}</h3>
+    <div class="sub">${esc(loginLabel(u))}${isMe ? ' — este é você' : ''}. As mudanças valem na hora, até para quem já está com o sistema aberto.</div>
+    <label class="field-label" for="upName">Nome</label>
+    <input type="text" id="upName" value="${esc(u.name || '')}" autocomplete="off">
+    ${permsEditorHTML()}
+    ${lastManager ? '<p class="hint">' + (isMe ? 'Você é' : 'Esta pessoa é') + ' a única que gerencia usuários, então essa permissão fica marcada.</p>' : ''}
+    <div class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" data-primary id="upOk">Salvar</button>
+    </div>`);
+  bindPermsEditor(sheet, st, { lockUsuarios: lastManager });
+  $('#upOk', sheet).addEventListener('click', async ev => {
+    if (!requireDb()) return;
+    const name = $('#upName', sheet).value.trim();
+    if (!name) { toast('Digite o nome.', 'error'); return; }
+    const perms = Object.assign({}, st.perms);
+    if (lastManager) perms.usuarios = true;
+    const patch = { name, role: st.role, perms, admin: !!perms.usuarios };
+    let code = null;
+    if (!fbMode() && perms.usuarios && !u.recovery) { code = newRecoveryCode(); patch.recovery = await makeSecret(normalizeCode(code)); }
+    ev.target.disabled = true;
+    try {
+      await withSave(() => db.collection('users').doc(u.id).update(patch));
+      closeModal();
+      toast(name + ' agora é ' + ROLES[st.role].label + (samePerms(perms, roleDefaults(st.role)) ? '' : ' (personalizado)') + '.');
+      if (code) showRecoveryCode(code, name);
+    } catch (ex) { ev.target.disabled = false; toast(errMsg(ex, 'Não foi possível salvar as permissões.'), 'error'); }
+  });
+}
+
 function openPasswordChange(targetId){
   const u = state.users.find(x => x.id === targetId);
   if (!u) return;
   const self = currentUser && u.id === currentUser.id;
+  if (!self && !can('usuarios')) { noPermission('trocar a senha de outra pessoa'); return; }
+  // Firebase: a senha é trocada pelo link que o Firebase manda por e-mail
+  if (fbMode()) {
+    const email = self ? ((db.auth.user() || {}).email || u.email) : u.email;
+    if (!email) { toast('Este usuário não tem e-mail cadastrado.', 'error'); return; }
+    confirmDialog({ title: self ? 'Trocar minha senha?' : 'Redefinir a senha de ' + (u.name || email) + '?', message: 'O Firebase vai mandar para ' + email + ' um e-mail com o link para criar uma senha nova.', okLabel: 'Mandar e-mail' }).then(async ok => {
+      if (!ok) return;
+      try { await db.auth.sendReset(email); toast('E-mail enviado para ' + email + '. Confira também a caixa de spam.'); }
+      catch (ex) { toast(errMsg(ex, 'Não foi possível mandar o e-mail.'), 'error'); }
+    });
+    return;
+  }
   const sheet = openModal(`
     <h3>${self ? 'Trocar minha senha' : 'Nova senha para ' + esc(u.name || loginLabel(u))}</h3>
     <div class="sub">${self ? 'Confirme a senha atual e escolha uma nova.' : 'Passe a nova senha para a pessoa. Ela pode trocar depois.'}</div>
@@ -636,6 +806,7 @@ function openEmailChange(targetId){
   const u = state.users.find(x => x.id === targetId);
   if (!u) return;
   const self = currentUser && u.id === currentUser.id;
+  if (!self && !can('usuarios')) { noPermission('mudar o e-mail de outra pessoa'); return; }
   const who = u.name || loginLabel(u);
   const sheet = openModal(`
     <h3>${u.email ? 'Trocar e-mail' : 'Cadastrar e-mail'}${self ? '' : ' de ' + esc(who)}</h3>
@@ -665,14 +836,31 @@ function openEmailChange(targetId){
   });
 }
 
+// Remover (modo local) ou desativar (Firebase, onde a conta de login não pode ser apagada pelo sistema)
 async function deleteUser(id){
   const u = state.users.find(x => x.id === id);
   if (!u || !requireDb()) return;
-  if (u.admin && activeAdminsCount() <= 1) { toast('Não dá para remover o último administrador.', 'error'); return; }
-  const ok = await confirmDialog({ title: 'Remover usuário?', message: (u.name || loginLabel(u)) + ' não vai mais conseguir entrar no sistema. As vendas feitas por essa pessoa continuam registradas.', okLabel: 'Remover', danger: true });
+  if (!can('usuarios')) { noPermission('remover usuários'); return; }
+  if (managesUsers(u) && activeAdminsCount() <= 1) { toast('Precisa sobrar pelo menos uma pessoa que gerencia usuários.', 'error'); return; }
+  const fb = !!fbMode();
+  const who = u.name || loginLabel(u);
+  const ok = await confirmDialog({
+    title: fb ? 'Desativar usuário?' : 'Remover usuário?',
+    message: who + ' não vai mais conseguir entrar no sistema. As vendas feitas por essa pessoa continuam registradas.' + (fb ? ' Dá para reativar depois.' : ''),
+    okLabel: fb ? 'Desativar' : 'Remover', danger: true
+  });
   if (!ok) return;
-  try { await withSave(() => db.collection('users').doc(id).delete()); toast('Usuário removido.'); }
-  catch (e) { toast(errMsg(e, 'Não foi possível remover o usuário.'), 'error'); }
+  try {
+    if (fb) await withSave(() => db.collection('users').doc(id).update({ status: 'inativo', disabledAt: new Date().toISOString(), disabledBy: currentUser ? currentUser.name : '' }));
+    else await withSave(() => db.collection('users').doc(id).delete());
+    toast(fb ? who + ' foi desativado.' : 'Usuário removido.');
+  } catch (e) { toast(errMsg(e, 'Não foi possível ' + (fb ? 'desativar' : 'remover') + ' o usuário.'), 'error'); }
+}
+async function reactivateUser(id){
+  const u = state.users.find(x => x.id === id);
+  if (!u || !requireDb() || !can('usuarios')) return;
+  try { await withSave(() => db.collection('users').doc(id).update({ status: 'ativo' })); toast((u.name || loginLabel(u)) + ' pode entrar de novo.'); }
+  catch (e) { toast(errMsg(e, 'Não foi possível reativar o usuário.'), 'error'); }
 }
 
 /* ---------- Eventos ---------- */
@@ -689,7 +877,8 @@ $('#usersList').addEventListener('click', e => {
   const r = e.target.closest('[data-ureset]'); if (r) { openPasswordChange(r.dataset.ureset); return; }
   const em = e.target.closest('[data-uemail]'); if (em) { openEmailChange(em.dataset.uemail); return; }
   const d = e.target.closest('[data-udel]'); if (d) { deleteUser(d.dataset.udel); return; }
-  const ad = e.target.closest('[data-uadmin]'); if (ad) { toggleAdmin(ad.dataset.uadmin); return; }
+  const pe = e.target.closest('[data-uperms]'); if (pe) { openUserPerms(pe.dataset.uperms); return; }
+  const ra = e.target.closest('[data-ureactivate]'); if (ra) { reactivateUser(ra.dataset.ureactivate); return; }
 });
 $('#pendingUsers').addEventListener('click', e => {
   const ap = e.target.closest('[data-uapprove]'); if (ap) { approveUser(ap.dataset.uapprove); return; }

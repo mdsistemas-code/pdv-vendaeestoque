@@ -1,11 +1,65 @@
 rules_version = '2';
 
 // Regras de segurança do Firestore para o sistema do depósito.
-// Só quem fez login (usuários criados em Authentication) pode ler e gravar.
+// • Só quem fez login (usuários criados em Authentication) entra, e quem foi desativado pelo dono fica de fora.
+// • Perfis e permissões (coleção users) só mudam pelas mãos de quem tem a permissão
+//   "Criar usuários e dar permissões". Ninguém consegue aumentar as próprias permissões.
+// • O primeiro a entrar vira Dono uma vez só (fica marcado em meta/dono). Os outros entram como Balcão.
+// • Nome e logo (coleção settings) só mudam com a permissão "Mexer nas configurações".
+// O que cada perfil vê nas telas (relatórios, lucros...) é controlado pelo próprio sistema.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    function signedIn() { return request.auth != null; }
+    function myPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function ownerPath() { return /databases/$(database)/documents/meta/dono; }
+    function hasProfile() { return exists(myPath()); }
+    function me() { return get(myPath()).data; }
+    function active() { return signedIn() && (!hasProfile() || me().get('status', 'ativo') != 'inativo'); }
+    function can(p) { return signedIn() && hasProfile() && me().get('status', 'ativo') != 'inativo' && me().get('perms', {}).get(p, false) == true; }
+    function noExtraPerms(d) {
+      return d.get('admin', false) == false
+        && d.get('perms', {}).get('usuarios', false) == false
+        && d.get('perms', {}).get('config', false) == false
+        && d.get('perms', {}).get('relatorio', false) == false
+        && d.get('perms', {}).get('lucro', false) == false
+        && d.get('perms', {}).get('gastos', false) == false
+        && d.get('perms', {}).get('produtos', false) == false
+        && d.get('perms', {}).get('editarVendas', false) == false;
+    }
+
+    // Perfis (nome, perfil e permissões de cada conta). Todos que entraram leem: as vendas mostram quem atendeu.
+    match /users/{uid} {
+      allow read: if signedIn();
+      // Quem gerencia usuários cria, muda e desativa perfis
+      allow create, update, delete: if can('usuarios');
+      // Primeiro acesso: vira Dono, uma vez só (gravado junto com meta/dono)
+      allow create: if signedIn() && uid == request.auth.uid
+        && !exists(ownerPath())
+        && getAfter(ownerPath()).data.uid == request.auth.uid;
+      // Quem entra sem perfil ganha o perfil Balcão, sem permissões de gerente ou dono
+      allow create: if signedIn() && uid == request.auth.uid
+        && request.resource.data.role == 'balcao'
+        && noExtraPerms(request.resource.data);
+      // Cada um atualiza o próprio último acesso, mas não o perfil, as permissões nem a situação
+      allow update: if signedIn() && uid == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'perms', 'admin', 'status']);
+    }
+
+    // Marca de que o sistema já tem dono
+    match /meta/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && id == 'dono' && request.resource.data.uid == request.auth.uid && !exists(ownerPath());
+    }
+
+    // Nome e logo do sistema
+    match /settings/{id} {
+      allow read: if active();
+      allow write: if can('config');
+    }
+
+    // Produtos, clientes, vendas, recebimentos e gastos
+    match /{col}/{id} {
+      allow read, write: if active() && !(col in ['users', 'meta', 'settings']);
     }
   }
 }

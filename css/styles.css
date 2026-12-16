@@ -679,6 +679,43 @@ nav.bottom{ display:none; }
 .cust-opt.plain{ color:var(--ink); }
 .cust-opt.new{ color:var(--amber-dark); font-weight:600; }
 .co-empty{ padding:10px; font-size:13px; color:var(--muted); }
+/* ---------- Permissões: o que a pessoa não pode ver fica escondido (classes no <body>, ver perms.js) ---------- */
+body.no-relatorio .need-relatorio, body.no-lucro .need-lucro, body.no-vendas .need-vendas, body.no-editarVendas .need-editarVendas,
+body.no-caixa .need-caixa, body.no-desconto .need-desconto, body.no-fiado .need-fiado, body.no-clientes .need-clientes,
+body.no-produtos .need-produtos, body.no-estoque .need-estoque, body.no-gastos .need-gastos, body.no-usuarios .need-usuarios,
+body.no-config .need-config{ display:none !important; }
+body.no-desconto .ci-price{ pointer-events:none; border-color:transparent !important; background:none !important; }
+body.no-desconto .ci-price-ic{ display:none; }
+.home-limited{ display:none; margin-bottom:16px; }
+body.no-relatorio .home-limited{ display:block; }
+.home-quick{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.home-quick .btn{ min-width:130px; }
+/* Usuários: perfil e permissões */
+.role-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.role-opt{
+  display:flex; flex-direction:column; gap:3px; text-align:left; padding:10px 12px; border-radius:10px; cursor:pointer;
+  background:var(--surface); border:1.5px solid var(--line-strong); color:var(--ink); font:inherit;
+}
+.role-opt b{ font-size:14px; display:flex; align-items:center; gap:6px; }
+.role-opt span{ font-size:12px; color:var(--muted); line-height:1.35; }
+.role-opt.active{ border-color:var(--amber); background:var(--amber-soft); box-shadow:inset 0 0 0 1px var(--amber); }
+.perm-head{ margin-top:6px; }
+.perm-list{ display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; }
+.perm-item{ display:flex; gap:9px; align-items:flex-start; padding:7px 4px; border-bottom:1px solid var(--line); cursor:pointer; }
+.perm-item input{ margin-top:3px; width:17px; height:17px; flex:0 0 auto; accent-color:var(--amber-dark, #A66A1A); }
+.perm-item b{ display:block; font-size:13.5px; font-weight:600; }
+.perm-item small{ display:block; font-size:11.5px; color:var(--muted); line-height:1.35; margin-top:1px; }
+.perm-item input:disabled + span{ opacity:.7; }
+.role-tag{ font-weight:600; }
+.role-tag.role-dono{ background:#F3E3C8; color:#7A4A0E; }
+.role-tag.role-gerente{ background:#DCEBE2; color:#2E6B4A; }
+.role-tag.role-funcionario{ background:#E3E8F1; color:#3B4E6E; }
+.role-tag.role-balcao{ background:#EFEBE4; color:#5B544A; }
+.user-row .perm-summary{ font-size:12px; margin-top:2px; }
+.user-row.is-off{ opacity:.6; }
+.my-account-actions{ align-items:center; }
+#myAccessInfo{ margin-right:auto; font-size:13px; }
+@media (max-width: 560px){ .role-grid, .perm-list{ grid-template-columns:1fr; } }
 /* ---------- Baixar relatório ---------- */
 .rd-chips{ flex-wrap:wrap !important; overflow:visible !important; margin:0 0 4px !important; padding:0 !important; }
 .rd-dates{ display:grid; gap:10px; margin-top:6px; }

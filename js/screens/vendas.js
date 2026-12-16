@@ -45,9 +45,9 @@ function openSaleDetails(id){
       ${facts.map(f => `<div class="fact ${f[2] || ''}"><span>${f[0]}</span><span>${f[1]}</span></div>`).join('')}
     </div>
     <div class="modal-actions">
-      ${active ? '<button class="btn btn-danger-outline" id="sdCancel">Cancelar venda</button><span class="spacer"></span>' : ''}
+      ${active && can('editarVendas') ? '<button class="btn btn-danger-outline" id="sdCancel">Cancelar venda</button><span class="spacer"></span>' : ''}
       ${active && s.type === 'fiado' && !s.paid ? '<button class="btn btn-outline" id="sdReceive">Receber fiado</button>' : ''}
-      ${active ? '<button class="btn btn-outline" id="sdEdit">Editar venda</button>' : ''}
+      ${active && can('editarVendas') ? '<button class="btn btn-outline" id="sdEdit">Editar venda</button>' : ''}
       <button class="btn btn-outline" id="sdPrint">Imprimir cupom</button>
       <button class="btn btn-outline" id="sdShare">Compartilhar</button>
       <button class="btn btn-primary" data-close>Fechar</button>
@@ -65,6 +65,7 @@ function openSaleDetails(id){
 
 // opts.after: o que abrir depois de cancelar (ex.: voltar para o cliente na tela Fiado)
 async function cancelSale(id, opts){
+  if (!can('editarVendas')) { noPermission('cancelar vendas'); return; }
   const s = getSale(id);
   if (!s || !isActive(s) || !requireDb()) return;
   let msg = 'A venda ' + saleLabel(s) + ' de ' + fmt(s.total) + ' será cancelada e os produtos voltam para o estoque.';
